@@ -47,6 +47,7 @@ on `run documentation`, rerunning it when `documentation push preview` is added
 | `use_ct_registry` | `false` | Add `ct-registry` (needs `SSH_KEY`) |
 | `gpu_runner` | `''` | Labels of a self-hosted GPU runner for the upgrade pass (JSON array, e.g. `'["occidata"]'`), or `auto`: `kkt` unless it is offline, else `occidata` ([details](#choosing-the-gpu-runner)); empty disables it |
 | `gpu_timeout_minutes` | `120` | Timeout of the upgrade pass; budget for a cold build |
+| `timeout_minutes` | `60` | Timeout of the GitHub-hosted `build` job; raise it for a docs build that runs many examples on a cold cache |
 
 | Secret | |
 | --- | --- |
