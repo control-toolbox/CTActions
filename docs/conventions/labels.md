@@ -102,7 +102,7 @@ chooses *which* labels it defines, never *how they are spelled*.
 | `run breakage applications` | `breakage-suite.yml` against downstream **applications and tutorials** | OptimalControl |
 | `run documentation` | `documentation.yml` on the PR | every package with a documentation site |
 | `documentation push preview` | **Modifier, not a trigger**: with `run documentation`, the PR build also deploys its preview (`previews/PR<n>`); alone it does nothing ([details](../workflows/documentation.md#pr-previews)) | every package with a documentation site |
-| `run probe` | the capability probes (`CPUProbe.yml`, `GPUProbe.yml`, [details](../workflows/per-repo.md#probes)) | CTFlows, CTSolvers |
+| `run probe` | the probes of the package: the capability probes (`CPUProbe.yml`, `GPUProbe.yml`) or the documentation probes (`DocsProbes.yml`), [details](../workflows/per-repo.md#probes) | CTFlows, CTSolvers (capability), OptimalControl (documentation) |
 | `release: supervised` | **Not a run label**: hands phases 4 to 8 of a release PR to [`release.yml`](../workflows/release.md), each merge and registration approved by a person; put by the workflow on a release it started, or by a release manager | every package with a `Release.yml` |
 | `release: autonomous` | Same, without the approvals | every package with a `Release.yml` |
 | `ci on main: changes only` | **Not a trigger on the PR**: set before the merge, it makes the push to `main` rerun only the jobs the merged files can affect (never on a release PR; honoured only when set by an allowed login) — [details](../workflows/ci-on-main.md) | every package whose CI is called from CTActions |
