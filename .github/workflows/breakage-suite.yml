@@ -174,7 +174,9 @@ jobs:
     # there is nothing to test: an empty matrix is an error for GitHub Actions.
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.targets != '[]' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # 180 min: a cell (CTFlows on `stable`) was cancelled at the former 60 min limit, which
+    # aborted the baseline of the CTBase release (run 46993108419).
+    timeout-minutes: 180
     permissions:
       contents: read
     strategy:
