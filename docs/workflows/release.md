@@ -93,7 +93,10 @@ next run. A stop is posted once per reason.
   wrong. Each ends by starting the workflow again for the next step.
 - One approval at a time: an approval of the same action already asked in another run is
   not asked again; one asked for an action that is no longer the next one (a person merged
-  by hand) is cancelled (`release.jl pending`).
+  by hand) is cancelled (`release.jl pending`). When a job fails, it starts the workflow again
+  (*Wake up again*): the approval is then asked in that new run, and the `workflow_run` that
+  follows the failed one logs `An approval of register is already asked in run …`. Approve in
+  the new run.
 
 Why the App: a PR opened, or a merge made, with `GITHUB_TOKEN` starts no workflow: the PR
 would run no CI, and `Release tag` would not run. Every identity of a release, and why:
@@ -258,6 +261,8 @@ For each repository it creates:
 
 By hand, once per package: the App `ct-release` must be **installed** on it (organization settings, *Installed GitHub Apps*, *Selected repositories*). Then add the caller above.
 
+The App must also be installed on **ct-registry**, once: a beta is pushed there with the App's token, which `register` asks for the package *and* `ct-registry`. Without it, the job fails in `actions/create-github-app-token` with `422: There is at least one repository that does not exist or is not accessible to the parent installation`, which does not name the repository (control-toolbox/CTActions#132).
+
 ### The registration token
 
 `CT_RELEASE_REGISTRATION_TOKEN` is what the registration comment of a stable is posted with ([why](#the-registration-comment)). It is the token of a release manager who is a **public** member of the organization: the registration bot takes no comment of an App.
@@ -271,14 +276,17 @@ An environment secret is read after the approval of the environment, which is wh
 
 Without the token, the workflow hands the comment to a person ([details](#the-registration-comment)).
 
+## Verified
+
+- The beta path end to end (control-toolbox/CTActions#132): OptimalControl `3.0.0-beta`
+  (2026-12-04), from the request to the registration in ct-registry and the close of the
+  tracking issue.
+
 ## Not verified yet
 
 - `workflow_run` started by the end of a run that was itself dispatched with
   `GITHUB_TOKEN` (the CI dispatched by [label-dispatch](label-dispatch.md)): if it is not,
   the hourly run takes over, a little later.
-- The beta path end to end (control-toolbox/CTActions#132): `register-beta` is tested on
-  fakes only. LocalRegistry pushes to ct-registry over HTTPS with the App's token, so the
-  App must be installed on ct-registry.
 
 ## Tests
 
