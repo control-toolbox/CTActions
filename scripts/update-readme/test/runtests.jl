@@ -36,6 +36,8 @@ const KW = (package="Pkg", repo="org/Pkg.jl", doc_url="https://doc.example/Pkg.j
         @test startswith(rows[4], "| **CI / Build** |")
         @test startswith(rows[5], "| **License** |")
         @test occursin("https://github.com/org/Pkg.jl/actions/workflows/CI.yml", rows[4])
+        # the default branch of the repositories is `main`, not `master`
+        @test occursin("https://github.com/org/Pkg.jl/blob/main/LICENSE", rows[5])
     end
 
     @testset "citation only when given; unknown category ignored" begin
