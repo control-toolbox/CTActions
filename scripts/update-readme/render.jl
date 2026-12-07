@@ -25,7 +25,7 @@ end
 
 "The badge row of one category, or `nothing` when there is none to show."
 function badge_row(name, package, repo, doc_url, citation)
-    name == "Documentation" && return "| **Documentation** | [![Stable Docs](https://img.shields.io/badge/docs-stable-blue.svg)]($doc_url/stable/) [![Dev Docs](https://img.shields.io/badge/docs-dev-8A2BE2.svg)]($doc_url/dev/) [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/$repo) |"
+    name == "Documentation" && return "| **Documentation** | [![Stable Docs](https://img.shields.io/badge/docs-stable-blue.svg)]($doc_url/stable/) [![Dev Docs](https://img.shields.io/badge/docs-dev-8A2BE2.svg)]($doc_url/dev/) [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-blue.svg)](https://deepwiki.com/$repo) |"
     name == "CI" && return "| **CI / Build** | [![Build Status](https://github.com/$repo/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/$repo/actions/workflows/CI.yml?query=branch%3Amain) |"
     name == "Coverage" && return "| **Test Coverage** | [![Coverage](https://codecov.io/gh/$repo/branch/main/graph/badge.svg)](https://codecov.io/gh/$repo) |"
     name == "PackageEvaluation" && return "| **Package Evaluation** | [![PkgEval](https://img.shields.io/badge/Julia-package-purple)](https://juliahub.com/ui/Packages/General/$package) [![Dependencies](https://juliahub.com/docs/General/$package/stable/deps.svg)](https://juliahub.com/ui/Packages/General/$package?t=2) |"
