@@ -17,6 +17,7 @@ In the reusable workflows, at the level of the workflow:
 | Workflow | Group |
 | --- | --- |
 | `ci.yml` (also reached through `ci-gpu.yml`) | `ctactions-ci-<caller>-<runner_type>-<runs_on>-<pull request>` |
+| `trim.yml` | `ctactions-trim-<caller>-<package>-<pull request>` |
 | `documentation.yml` | `ctactions-documentation-<caller>-<pull request>` |
 | `breakage-suite.yml` | `ctactions-breakage-suite-<caller>-<group>-<pull request>` |
 

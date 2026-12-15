@@ -74,6 +74,8 @@ Useful inputs of `ci.yml`: `test_args` (forwarded to `Pkg.test`: a group, file g
 - **Slow tests**: a weekly workflow of the package with `test_args: 'cron'`, calling
   `ci.yml` and `ci-gpu.yml` (CTFlows.jl's `CronIntegration.yml`).
 - **A subset on one runner, by hand**: CTFlows.jl's `CITargeted.yml`.
+- **What compiles with `juliac --trim=safe`**: a program of the package, compiled and compared
+  with `julia` ([`trim.yml`](../workflows/trim.md)).
 - **What works, rather than what is correct**: a probe, not a test
   ([probes](../workflows/per-repo.md#probes)).
 

@@ -1,0 +1,7 @@
+args = ["word"]
+last_line = "end of the program"
+advice = "Advice of the fixture."
+
+[[comparable]]
+pattern = '^run by .*$'
+with = "run by (program)"

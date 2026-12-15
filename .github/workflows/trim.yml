@@ -1,0 +1,63 @@
+name: Trim
+
+# A package still compiles with `juliac --trim=safe`, on the current release of Julia: its
+# program test/trim/consumer.jl is compiled, the refused calls are counted, and its text is
+# compared with the one of `julia` (scripts/trim/check.jl). See docs/workflows/trim.md.
+#
+# Not meant to be required for a merge: JuliaC and the trimming are experimental. Red on a
+# pull request when the check fails; on any other event the job is red and the run green,
+# since a release waits for green runs on the commit of main it starts from. Not on a release
+# pull request, which changes no code, and whose merge wants every job that ran to pass.
+
+on:
+  workflow_call:
+    inputs:
+      package:
+        description: 'Folder of the package in the repository'
+        required: false
+        type: string
+        default: '.'
+      julia_version:
+        description: 'Version of Julia that compiles the program'
+        required: false
+        type: string
+        default: '1'
+      ctactions_ref:
+        description: 'Ref of CTActions the script is checked out from'
+        required: false
+        type: string
+        default: main
+
+# see docs/workflows/superseded-runs.md
+concurrency:
+  group: ctactions-trim-${{ github.workflow }}-${{ inputs.package }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  trim:
+    if: ${{ !startsWith(github.head_ref || github.ref_name, 'release/') }}
+    continue-on-error: ${{ github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@v7
+        with:
+          repository: control-toolbox/CTActions
+          ref: ${{ inputs.ctactions_ref }}
+          path: .ctactions
+          persist-credentials: false
+
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: ${{ inputs.julia_version }}
+
+      - name: Compile, run and compare with julia
+        env:
+          PACKAGE: ${{ inputs.package }}
+        run: julia --startup-file=no --color=no .ctactions/scripts/trim/check.jl "$PACKAGE"

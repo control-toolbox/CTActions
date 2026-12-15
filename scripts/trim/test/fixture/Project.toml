@@ -1,0 +1,6 @@
+name = "TrimFixture"
+uuid = "6d1f0b52-3f0e-4c7e-9a55-0c8e6a2f7b11"
+version = "0.1.0"
+
+[compat]
+julia = "1.12"
