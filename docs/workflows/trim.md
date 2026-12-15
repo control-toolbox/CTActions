@@ -45,7 +45,8 @@ package may also run it on pushes to `main` and tags.
 ## The program
 
 `test/trim/consumer.jl` defines `@main`, is a correct program under `julia` too, and returns
-0 when all is well: another exit status is a failure. Two habits of compiled programs: print
+0 when all is well: another exit status is a failure. `stdout` and `stderr` are compared
+separately. Two habits of compiled programs: print
 on `Core.stdout`, whose type the compiler knows, and tell a caught exception apart by `isa`
 before displaying it. It loads the package and standard
 libraries only, with nothing to declare. Its text must not depend on the run (no time, no path, no address).
@@ -58,7 +59,7 @@ of the workflow, so that a run by hand reads it as well. An unknown key fails th
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `args` | `[]` | Arguments of the program. A value known at run time only keeps the compiler from computing the result itself |
-| `last_line` | none | Last line of the program: the check fails if it is not reached |
+| `last_line` | none | Last line of the program on `stdout`: the check fails if it is not reached |
 | `advice` | none | Printed when the check fails: where to look first |
 | `[[comparable]]` | none | A rule, `pattern` (a regular expression; `^` and `$` are the ends of a line) and `with` (its replacement, `\1` for a group), applied to both texts before they are compared, in the order of the file. For the differences that are by design |
 
@@ -96,8 +97,8 @@ julia --startup-file=no scripts/trim/check.jl [folder of the package]
   log of JuliaC are read here.
 - **The refused calls are counted in the log**: JuliaC can link a program and report success
   with some.
-- **JuliaC never runs with `--verbose`**, and a line of its log that quotes a command is
-  hidden: both show the whole environment of the job.
+- **JuliaC never runs with `--verbose`**, and an output is cut where it quotes a
+  command with its environment: both show the whole environment of the job.
 - The environment must load the package of the folder, not another version: this is checked.
 - The packages come from General: `ct-registry` is not added.
 

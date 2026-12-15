@@ -30,7 +30,7 @@ on:
 
 # see docs/workflows/superseded-runs.md
 concurrency:
-  group: ctactions-trim-${{ github.workflow }}-${{ inputs.package }}-${{ github.event.pull_request.number || github.run_id }}
+  group: ctactions-trim-${{ github.workflow }}-${{ inputs.package }}-${{ inputs.julia_version }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

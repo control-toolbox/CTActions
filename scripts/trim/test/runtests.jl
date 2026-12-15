@@ -56,6 +56,19 @@ message(f) =
         @test occursin("unknown key `arg`", message(() -> read_config(broken(CONFIG => ("args" => "arg")))))
         @test occursin("`pattern` and `with`", message(() -> read_config(broken(CONFIG => ("with =" => "by =")))))
         @test occursin("no name", message(() -> read_config(broken("Project.toml" => ("name = \"TrimFixture\"" => "")))))
+        for (bad, text) in (
+            "args = \"word\"" => "`args`",
+            "args = [1]" => "`args`",
+            "last_line = 3" => "`last_line`",
+            "comparable = 1" => "[[comparable]]",
+            "[[comparable]]\npattern = \"(\"\nwith = \"\"" => "not a regular expression",
+            "[[comparable]]\npattern = 1\nwith = \"\"" => "two strings",
+            "args = [" => "not valid TOML",
+        )
+            root = broken()
+            write(joinpath(root, CONFIG), bad)
+            @test occursin(text, message(() -> read_config(root)))
+        end
         root = broken()
         rm(joinpath(root, PROGRAM))
         @test occursin("no program", message(() -> read_config(root)))
@@ -65,9 +78,17 @@ message(f) =
     @testset "log of JuliaC" begin
         @test refused("Verifier error #1: unresolved call\n  x\nError #2: y\n") == 2
         @test refused("an Error #1 inside a line\nERROR: no\n") == 0
-        text = shown("before\nsetenv(`julia`, [\"TOKEN=abc\"])\nafter")
-        @test !occursin("abc", text)
-        @test startswith(text, "before\n[command not shown") && endswith(text, "\nafter")
+        # the quoted command has two lines: the environment is on the second one
+        text = shown("before é\nsetenv(`julia -e 'a\nb'`, [\"TOKEN=abc\"])\nafter")
+        @test text == "before é\n[cut: a command with its whole environment]"
+        @test shown("nothing to cut\n") == "nothing to cut\n"
+    end
+
+    @testset "output of a command" begin
+        output = capture(`sh -c 'echo a; echo b >&2; echo c; exit 3'`)
+        @test (output.out, output.err, output.ok) == ("a\nc\n", "b\n", false)
+        @test output.ending == "exit code 3"
+        @test capture(`sh -c 'kill -SEGV $$'`).ending == "signal 11"
     end
 
     @testset "the two texts" begin
@@ -85,17 +106,31 @@ message(f) =
             code, out = run_check(FIXTURE)
             code == 0 || println(out)
             @test code == 0
-            @test occursin("OK: no refused call, and the same text as `julia` (4 lines)", out)
+            @test occursin("OK: no refused call, and the same text as `julia` (5 lines)", out)
             @test !occursin("::error", out)
         end
 
         @testset "the same text only with the rule" begin
             code, out = run_check(broken(CONFIG => ("^run by" => "^never")))
             @test code == 1
-            @test occursin("First difference, line 2", out)
+            @test occursin("First difference on stdout, line 2", out)
             @test occursin("FAILED: the compiled program does not print the same text", out)
             @test occursin("Advice of the fixture.", out)
             @test occursin("::error title=juliac --trim=safe::", out)
+        end
+
+        @testset "a difference on stderr" begin
+            code, out = run_check(broken(PROGRAM => ("\"a warning\"" => "COMPILED")))
+            @test code == 1
+            @test occursin("First difference on stderr, line 1", out)
+        end
+
+        @testset "an entry file of another name" begin
+            root = broken("Project.toml" => ("version =" => "entryfile = \"src/main.jl\"\nversion ="))
+            mv(joinpath(root, "src", "TrimFixture.jl"), joinpath(root, "src", "main.jl"))
+            code, out = run_check(root)
+            code == 0 || println(out)
+            @test code == 0
         end
 
         @testset "a refused call" begin
@@ -109,7 +144,7 @@ message(f) =
         @testset "a program that fails" begin
             code, out = run_check(broken(PROGRAM => ("return 0" => "return 3")))
             @test code == 1
-            @test occursin("FAILED: the compiled program stopped with an error", out)
+            @test occursin("FAILED: the compiled program failed (exit code 3)", out)
         end
 
         @testset "a program that stops early" begin
