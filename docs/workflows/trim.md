@@ -5,7 +5,8 @@
 Checks that a package still compiles with `juliac --trim=safe`, on the current release of
 Julia. The package keeps a program, `test/trim/consumer.jl`, that uses what must compile; the
 workflow compiles it, counts the calls the compiler refuses, runs it, and compares its text
-with the one of `julia`. Caller: `Trim.yml`. GitHub-hosted, no label, about one minute.
+with the one of `julia`. Caller: `Trim.yml`. GitHub-hosted, no label, one to two
+minutes, mostly the compilation of the package.
 
 It is a stricter test of type stability than JET on what the program covers, error paths
 included: a call whose types are not known is refused, and a program can compile and still
@@ -99,6 +100,12 @@ julia --startup-file=no scripts/trim/check.jl [folder of the package]
   with some.
 - **JuliaC never runs with `--verbose`**, and an output is cut where it quotes a
   command with its environment: both show the whole environment of the job.
+- **JuliaC compiles for the current processor only** (`JULIA_CPU_TARGET=native`). By default it
+  targets several, and compiles the package a second time for them: 162 s instead of 78 s for
+  OptimalControlModels.jl, 38 s instead of 27 s for CTBase.jl (4 cores, nothing compiled
+  before).
+- **No cache**: it would help only when the sources did not change, and take its share of the
+  10 GB of caches of the repository.
 - The environment must load the package of the folder, not another version: this is checked.
 - The packages come from General: `ct-registry` is not added.
 

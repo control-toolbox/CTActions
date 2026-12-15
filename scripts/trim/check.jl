@@ -170,7 +170,12 @@ function check(root::String, config::Config)
     println("\nCompiling the program")
     options = ["--output-exe", "consumer", "--project", env, "--trim=safe", "--experimental"]
     command = julia(juliac, "-e", "using JuliaC; JuliaC.main(ARGS)", "--", options..., program)
-    log = capture(Cmd(command; dir))               # the executable goes to the current folder
+    # JuliaC compiles for several processors by default, hence the package a second time; for
+    # this one only, it uses what is already compiled. A call is refused for its types, not
+    # for the processor.
+    log = withenv("JULIA_CPU_TARGET" => "native") do
+        capture(Cmd(command; dir))                 # the executable goes to the current folder
+    end
     show_output(log)
     n = refused(log.out) + refused(log.err)
     n == 0 || fail("$n call(s) refused by `juliac --trim=safe`")
