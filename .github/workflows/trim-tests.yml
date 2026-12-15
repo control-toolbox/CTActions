@@ -1,0 +1,43 @@
+name: Trim tests
+
+# Self-test of trim.yml (docs/workflows/trim.md): the tests of scripts/trim, which compile a
+# small package and broken copies of it, and the reusable workflow itself on that package.
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/trim/**'
+      - '.github/workflows/trim.yml'
+      - '.github/workflows/trim-tests.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/trim/**'
+      - '.github/workflows/trim.yml'
+      - '.github/workflows/trim-tests.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: trim-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'
+      - name: Tests
+        run: julia --startup-file=no scripts/trim/test/runtests.jl
+
+  workflow:
+    uses: ./.github/workflows/trim.yml
+    with:
+      package: scripts/trim/test/fixture
+      ctactions_ref: ${{ github.event.pull_request.head.sha || github.sha }}

@@ -17,6 +17,7 @@ In the reusable workflows, at the level of the workflow:
 | Workflow | Group |
 | --- | --- |
 | `ci.yml` (also reached through `ci-gpu.yml`) | `ctactions-ci-<caller>-<runner_type>-<runs_on>-<pull request>` |
+| `trim.yml` | `ctactions-trim-<caller>-<package>-<julia_version>-<pull request>` |
 | `documentation.yml` | `ctactions-documentation-<caller>-<pull request>` |
 | `breakage-suite.yml` | `ctactions-breakage-suite-<caller>-<group>-<pull request>` |
 
@@ -42,7 +43,8 @@ concurrency:
 ## Runs started by a label
 
 A run started by [`label-dispatch.yml`](label-dispatch.md) is a `workflow_dispatch` with
-the input `pr`. For these four workflows it counts as a run of that pull request: the
+the input `pr`. For these workflows, except `trim.yml` which has no label, it counts as a
+run of that pull request: the
 group ends with `github.event.inputs.pr`, and `cancel-in-progress` is on. A push cancels
 the run of each labelled workflow, a label never cancels the run of another one: their
 groups differ by workflow and, in `ci.yml`, by runner.

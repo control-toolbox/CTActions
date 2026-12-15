@@ -70,7 +70,8 @@ moves to a script. One entry point per tool, with subcommands (`release.jl statu
 **Shared code** goes to a place both tools own, not into the other tool's files.
 
 **Shows in.** `scripts/release` (a CLI shared by the agent, a person and the workflows),
-`scripts/compat-prune`, `scripts/breakage`, `scripts/update-readme`, `scripts/ci-main`, `scripts/label-dispatch`.
+`scripts/compat-prune`, `scripts/breakage`, `scripts/update-readme`, `scripts/ci-main`, `scripts/label-dispatch`,
+`scripts/trim`.
 `scripts/shared`: one wrapper over `gh` (`github.jl`) for every tool, and the version
 helpers (`versions.jl`) of `release` and `breakage` (CTActions#160).
 
@@ -94,7 +95,7 @@ can be exercised alone gets its own test workflow (`guard-tests.yml`).
 
 **Shows in.** `release-tests.yml`, `compat-prune-tests.yml` (with a real dry run),
 `breakage-tests.yml`, `ci-main-tests.yml`, `label-dispatch-tests.yml`, `guard-tests.yml`,
-`select-gpu-tests.yml`;
+`select-gpu-tests.yml`, `trim-tests.yml`;
 the release tests also check invariants of `release.yml` and of the caller in its
 documentation.
 
