@@ -56,6 +56,14 @@ on `run documentation`, rerunning it when `documentation push preview` is added
 The deployment uses `GITHUB_TOKEN`. `DOCUMENTER_KEY` is declared as an optional secret;
 no caller passes it today (see the note in [Secrets](../conventions/secrets.md)).
 
+## Tags and `stable`
+
+DocumenterVitepress decides from the tags of the local clone whether a release is the latest
+one, and so whether it deploys to `stable` and to the aliases (`v1`, `v1.2`). The checkout is
+shallow and has no other tag than the one being built, so both jobs fetch the tags (one
+commit each, not the history). Without them, the patch of an older version (`v0.3.1` once
+`v0.4.0` is out) would replace `stable`.
+
 ## PR previews
 
 Deploying a preview of every PR build fills `gh-pages` with `previews/PR<n>` directories

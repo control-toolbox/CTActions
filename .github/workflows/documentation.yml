@@ -108,6 +108,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # DocumenterVitepress decides from the local tags whether a release is the latest one
+      # (`stable`, and the aliases `v1` and `v1.2`), and the checkout is shallow, without the
+      # other tags: the patch of an older version would replace `stable`. `--force`: on a tag,
+      # the checkout has written it as the commit, which an annotated tag would clobber.
+      - name: Fetch the tags
+        run: git fetch --tags --force --depth=1 origin
+
       - name: Setup Julia
         id: julia
         uses: julia-actions/setup-julia@latest
@@ -208,6 +215,10 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v7
+
+      # As in `build`: DocumenterVitepress needs the tags to decide what `stable` is.
+      - name: Fetch the tags
+        run: git fetch --tags --force --depth=1 origin
 
       - name: Setup Julia
         id: julia
