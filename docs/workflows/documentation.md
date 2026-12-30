@@ -56,6 +56,22 @@ on `run documentation`, rerunning it when `documentation push preview` is added
 The deployment uses `GITHUB_TOKEN`. `DOCUMENTER_KEY` is declared as an optional secret;
 no caller passes it today (see the note in [Secrets](../conventions/secrets.md)).
 
+## Cache of the compiled code
+
+The job `build` keeps `~/.julia/compiled` in a cache. By default Julia compiles package
+images for the processor it runs on, and rejects them on a processor that lacks one of its
+features; the GitHub-hosted runners have several processors, so a cache found with its exact
+key could be rejected almost entirely, and the installation took 27 minutes instead of 20
+seconds on OptimalControl.jl. The job therefore sets `JULIA_CPU_TARGET: haswell` (AVX2),
+which is part of the key of the cache.
+
+Measured on 14 runners (CTActions#192), with 253 packages: images compiled for the processor
+of the runner were accepted on another one only when it was the same model (two models with
+the same name for Julia, `graniterapids`, were not compatible, so the name of the processor
+in the key would not be enough). Images for `haswell` were accepted on all the runners, with
+the same compilation time and size as before; an image with several targets, as in the
+official binaries of Julia, took 60 % more time and 23 % more space.
+
 ## Tags and `stable`
 
 DocumenterVitepress decides from the tags of the local clone whether a release is the latest
