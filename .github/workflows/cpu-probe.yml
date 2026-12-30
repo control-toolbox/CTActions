@@ -1,0 +1,79 @@
+# TEMPORARY (CTActions#192): which package images does Julia accept on another runner?
+name: CPU probe
+
+on:
+  push:
+    branches: [docs-cpu-cache]
+    paths: ['.github/workflows/cpu-probe.yml']
+
+permissions:
+  contents: read
+
+env:
+  PACKAGES: '["StaticArrays", "ForwardDiff", "MathOptInterface", "Makie"]'
+  MULTI: 'generic;sandybridge,-xsaveopt,clone_all;haswell,-rdrnd,base(1);x86-64-v4,-rdrnd,base(1)'
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: [1, 2, 3, 4]
+    steps:
+      - uses: julia-actions/setup-julia@latest
+        with:
+          version: '1.12'
+      - name: Compile with each target
+        run: |
+          lscpu | grep -E 'Model name|^CPU\(s\)'
+          julia -e 'println("CPU_NAME ", Sys.CPU_NAME)' | tee cpu.txt
+          mkdir proj
+          JULIA_DEPOT_PATH="$PWD/base:" JULIA_PKG_PRECOMPILE_AUTO=0 julia --project=proj -e \
+            'using Pkg; Pkg.add(Pkg.TOML.parse("p = " * ENV["PACKAGES"])["p"])'
+          rm -rf base/compiled
+          for v in native haswell multi; do
+            cp -r base "depot-$v"
+            case $v in native) t=native ;; haswell) t=haswell ;; multi) t="$MULTI" ;; esac
+            s=$(date +%s)
+            JULIA_CPU_TARGET="$t" JULIA_DEPOT_PATH="$PWD/depot-$v:" julia --project=proj -e 'using Pkg; Pkg.precompile()'
+            echo "RESULT $v $(( $(date +%s) - s )) s, $(du -sm "depot-$v/compiled" | cut -f1) MB, $(cat cpu.txt)"
+          done
+          tar czf probe.tgz proj cpu.txt depot-*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: probe-${{ matrix.copy }}
+          path: probe.tgz
+          retention-days: 1
+
+  load:
+    needs: compile
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: julia-actions/setup-julia@latest
+        with:
+          version: '1.12'
+      - uses: actions/download-artifact@v4
+      - name: Which images are accepted
+        run: |
+          lscpu | grep -E 'Model name'
+          here=$(julia -e 'print(Sys.CPU_NAME)')
+          for d in probe-*; do
+            tar xzf "$d/probe.tgz"
+            for v in native haswell multi; do
+              r=$(JULIA_DEPOT_PATH="$PWD/depot-$v:" julia --project=proj -e '
+                using Pkg
+                ids = [Base.PkgId(u, i.name) for (u, i) in Pkg.dependencies()]
+                print(count(Base.isprecompiled, ids), "/", length(ids))')
+              echo "RESULT on $here, built on $(cut -d' ' -f2 cpu.txt), $v: accepted $r"
+              JULIA_DEBUG=loading JULIA_DEPOT_PATH="$PWD/depot-$v:" julia --compiled-modules=existing --project=proj \
+                -e 'using StaticArrays' 2>&1 | grep -i reject | sort | uniq -c | head -5 || true
+            done
+            rm -rf proj cpu.txt depot-*
+          done
