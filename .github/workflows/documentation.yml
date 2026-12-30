@@ -112,6 +112,10 @@ jobs:
       # (AVX2) is supported by every x86-64 runner seen. It is part of the key of the cache.
       JULIA_CPU_TARGET: haswell
     steps:
+      # The processor differs between the runners, and the logs do not say it otherwise.
+      - name: Show the processor
+        run: lscpu | grep 'Model name'
+
       - uses: actions/checkout@v7
 
       # DocumenterVitepress decides from the local tags whether a release is the latest one
