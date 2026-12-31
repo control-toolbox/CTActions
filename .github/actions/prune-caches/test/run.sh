@@ -11,6 +11,7 @@ if [[ " $* " == *" DELETE "* ]]; then
   for a; do case "$a" in */caches/*) echo "${a##*/}" >> "$FAKE/deleted" ;; esac; done
 else
   cat "$FAKE/caches"
+  [ -z "${DOWN:-}" ] || exit 1   # after a first page: a partial list must not be used
 fi
 GH
 chmod +x "$tmp/bin/gh"
@@ -44,6 +45,12 @@ PREFIX=Linux-julia-1.12.7- SUFFIX='[0-9a-f]{64}' check "documentation.yml: artif
 DENIED=1 PREFIX=Linux-julia-1.12.7- SUFFIX='[0-9a-f]{64}' check "no permission: no failure" ""
 [ "$(DENIED=1 PREFIX=Linux-julia-1.12.7- SUFFIX='[0-9a-f]{64}' bash "$here/../prune.sh" | grep -c '^::warning::')" = 2 ]
 echo "ok: no permission: a warning for each cache"
+
+DOWN=1 PREFIX=Linux-julia-1.12.7- SUFFIX='[0-9a-f]{64}' check "the listing fails: no failure, nothing deleted" ""
+[ "$(DOWN=1 PREFIX=Linux-julia-1.12.7- SUFFIX='[0-9a-f]{64}' bash "$here/../prune.sh" | grep -c '^::warning::')" = 1 ]
+echo "ok: the listing fails: a warning"
+echo 'not JSON' > "$tmp/bad"; cp "$tmp/bad" "$tmp/caches"
+PREFIX=$P SUFFIX='x' check "an unreadable list: no failure, nothing deleted" ""
 
 : > "$tmp/caches"
 PREFIX=$P SUFFIX='x' check "no cache" ""

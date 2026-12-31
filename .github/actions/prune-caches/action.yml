@@ -5,7 +5,7 @@ description: >
   Among the caches whose key starts with `prefix` and ends with a match of `suffix`, those that
   differ only by this end are versions of the same cache: the newest is kept. To run once the
   new caches are saved. Needs `actions: write`; without it, a warning says what is kept.
-  Give `continue-on-error: true` to the calling step: a clean-up must not fail its job.
+  Never fails: a warning says what went wrong.
 
 inputs:
   prefix:
