@@ -11,7 +11,9 @@ runner only.
 Sometimes it is wasted work: a pull request that only moves a pin in `AGENTS.md`, or that is
 the formatter's. The label **`ci on main: changes only`**, set by hand on the pull request
 before it is merged, asks for the economical run instead: **only the jobs that the merged
-files can affect run on `main`.** Without the label nothing changes.
+files can affect run on `main`.** Without the label nothing changes, except after a
+[release pull request](#release-pull-requests), whose tests are not run a second time on the
+same tree.
 
 It is not a way to skip CI. It never skips a job whose inputs changed, it never applies
 unless every condition below holds, and any doubt runs the job.
@@ -29,13 +31,14 @@ script, **in this order**, stop at the first that applies:
 | --- | --- | --- |
 | 1 | not a push to `main` (a pull request, a tag, a manual run, the cron) | **run** |
 | 2 | no merged pull request is found for the pushed commit | **run** |
-| 3 | the pull request does not carry the label | **run** |
-| 4 | the pull request is a release PR (its branch starts with `release/`) | **run** |
-| 5 | the label was not set by an allowed login (see [Who may set it](#who-may-set-it)) | **run** |
-| 6 | no earlier green run of this job on `main`, or the base is not an ancestor | **run** |
-| 7 | the pull request is **formatting only** (see below) | **skip** |
-| 8 | no file changed since the base can affect the job | **skip** |
-| 9 | at least one can | **run** |
+| 3 | the pull request is a release PR (its branch starts with `release/`), and this job passed on its head, with the same tree ([below](#release-pull-requests)) | **skip** |
+| 4 | the pull request is any other release PR | **run** |
+| 5 | the pull request does not carry the label | **run** |
+| 6 | the label was not set by an allowed login (see [Who may set it](#who-may-set-it)) | **run** |
+| 7 | no earlier green run of this job on `main`, or the base is not an ancestor | **run** |
+| 8 | the pull request is **formatting only** (see below) | **skip** |
+| 9 | no file changed since the base can affect the job | **skip** |
+| 10 | at least one can | **run** |
 
 So the label is honoured only when it was set by the right person, on a pull request that is
 not a release, and when there is a trustworthy point to compare with.
@@ -54,6 +57,11 @@ ran and passed**, not since the previous commit. Two cases show why:
   reads the **jobs** of each earlier run (`actions/runs/<id>/jobs`) and takes the latest run
   in which a matching job has the conclusion `success`; a run where it was `skipped` is
   passed over, and so is a run where it failed or was cancelled.
+
+One skipped run does count: the one that rule 3 skipped after a release, because the release
+pull request ran the job on the same tree. The script checks that proof again. Otherwise the
+base would stay before the release, `Project.toml` would be in the diff, and the next
+labelled merge would run everything.
 
 If there is no such run (a new repository, history rewritten, the base is not an ancestor of
 the pushed commit), the job runs.
@@ -86,7 +94,7 @@ the docstrings.
 
 A pull request opened by the formatter workflow (`formatter.yml`, title
 `[AUTO] JuliaFormatter.jl run`) changes whitespace and layout, never behaviour. With the
-label, **nothing runs** (rule 7) when both hold:
+label, **nothing runs** (rule 8) when both hold:
 
 - **every commit** of the pull request has the headline `Format .jl files`, and there is at
   least one;
@@ -104,7 +112,7 @@ commit** (`REL1`): it downloads the artifact `breakage-<group>` of that run. A B
 skipped on `main` would leave the next release PR without a baseline. So when the suite is
 skipped, the job `carry-baseline` downloads the artifact of the base run (the last real one)
 and uploads it again under the skipped run: the baseline is carried forward and a release PR
-still finds it.
+still finds it. After a release (rule 3), the artifact copied is the one of the release PR.
 
 ## Who may set it
 
@@ -116,8 +124,32 @@ everything runs. The list is meant to grow one login at a time.
 
 ## Release pull requests
 
-Never. A release PR (branch `release/v…`) is always tested in full on `main`: the label is
-ignored (rule 4). The release recipe (`recipes/release.md` in ct-agents) does not add it.
+The label is ignored on a release PR (branch `release/v…`); the release recipe
+(`recipes/release.md` in ct-agents) does not add it. What decides is what ran on the PR. A
+release PR is merged when it is up to date with `main`, so the merge commit has, as a rule, the
+very tree that was tested on its head. The **tests** and the **breakage suite** are then not
+run again (rule 3), when all of these hold:
+
+- the tree of the merge commit **is** the tree of the head of the PR. The two hashes are
+  compared: `main` can move between the check of the PR and its merge;
+- **tests**: every cell of the matrix (`versions` × `runs_on` of the call) ran on that head, and
+  its latest outcome is a success. The cells are compared by name without the caller, such as
+  `test (1.13, kkt)`: the GPU job is `test-gpu-kkt` on a PR and `test-gpu-main` on `main`. If
+  `main` picks a runner that the PR did not use, the job runs;
+- **breakage**: the latest run on that head with a report of the same `group` has only
+  successes, and its artifact has not expired;
+- the runs were dispatched on the branch by a label ([label-dispatch](label-dispatch.md)).
+  They test the head itself; a `pull_request` run tests a merge with the `main` of that time;
+- no label starting with `test ` was ever set on the PR: such a label restricts the tests
+  (OptimalControlProblems.jl).
+
+If one is missing, or cannot be read, the job runs (rule 4) and the job summary says why.
+**Coverage and documentation always run**: a PR does not run the coverage, and publishes at
+most a preview of the documentation, never `dev`. The jobs that a package defines itself,
+outside the guarded workflows, are not concerned.
+
+The CI of a stable release PR leaves ct-registry out (`REL4`), and the run on `main` has it.
+The run that is kept is the one that matches what users install.
 
 ## What the guarded workflows look like
 

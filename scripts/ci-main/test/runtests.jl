@@ -14,7 +14,7 @@ const SHA = repeat("c", 40)
 const BASE = repeat("b", 40)
 
 "Answers `gh` from a table of (substring of the arguments => output); anything else fails."
-function with_gh(f, table)
+function with_gh(f::Function, table)
     real = GH[]
     GH[] = function (args)
         line = join(args, " ")
@@ -46,13 +46,14 @@ function repo_with(files)
     return dir, base, head
 end
 
-pr_line(labels; head="docs/something", number=7) = "$number\t$head\t$(join(labels, ","))\n"
+const HEAD = repeat("e", 40)
+pr_line(labels; head="docs/something", number=7) = "$number\t$head\t$HEAD\t$(join(labels, ","))\n"
 runs_line(base) = "11\t$base\n12\t$(repeat("d", 40))\n"
 green_jobs = "call / test (1.10, ubuntu-latest)\tsuccess\ncall / test (1.12, ubuntu-latest)\tsuccess\n"
 
 function table(; labels=[LABEL], head="docs/x", actor="ocots", commits="", files="", base=BASE, jobs=green_jobs)
     return [
-        "commits/" => pr_line(labels; head),
+        "/pulls --jq" => pr_line(labels; head),
         "issues/7/events" => actor === nothing ? "" : "$actor\n",
         "pulls/7/commits" => commits,
         "pulls/7/files" => files,
@@ -160,6 +161,98 @@ end
         dir2, base2, head2 = repo_with(["src/A.jl"])
         r = with_gh(() -> decide("o/r", head2; scope="tests", workflow="CI.yml", job="test", dir=dir2), table(base=base2))
         @test r.run
+    end
+end
+
+@testset "matrix_cells" begin
+    @test matrix_cells("test", "[\"1.10\",\"1.13\"]", "[\"ubuntu-latest\", \"macos-latest\"]") ==
+          ["test (1.10, ubuntu-latest)", "test (1.10, macos-latest)", "test (1.13, ubuntu-latest)", "test (1.13, macos-latest)"]
+    @test matrix_cells("test", "[\"1\"]", "[[\"kkt\"]]") == ["test (1, kkt)"]
+    @test matrix_cells("test", "[\"1\"]", "[[\"self-hosted\", \"kkt\"]]") == ["test (1, self-hosted, kkt)"]
+    for bad in ("", "[]", "ubuntu-latest", "[1.10]", "[{\"group\": \"g\"}]", "[\"a\", x]")
+        @test isempty(matrix_cells("test", "[\"1\"]", bad))
+        @test isempty(matrix_cells("test", bad, "[\"ubuntu-latest\"]"))
+    end
+end
+
+@testset "release pull request" begin
+    versions, ubuntu, kkt = "[\"1.10\",\"1.13\"]", "[\"ubuntu-latest\"]", "[[\"kkt\"]]"
+    cpu = "test-cpu / test (1.10, ubuntu-latest)\tsuccess\ntest-cpu / test (1.13, ubuntu-latest)\tsuccess\ntest-gpu-kkt\tskipped\n"
+    gpu = "test-gpu-kkt / test (1.10, kkt)\tsuccess\ntest-gpu-kkt / test (1.13, kkt)\tsuccess\ntest-cpu\tskipped\n"
+    suite = "packages / plan\tsuccess\npackages / break (A, o, test, latest)\tsuccess\npackages / report\tsuccess\napplications\tskipped\n"
+    # runs 21 (CPU) and 22 (GPU) of the tests, 31 of the suite, on the head of the PR
+    function release(; head="release/v1.0.0", tree="t1", labels="run ci github-runner\n", runs="21\n22\n", cpu=cpu, gpu=gpu,
+                     suite=suite, artifact="breakage-packages\n", pr_labels=String[], extra=[])
+        return Pair{String,Any}[extra...,
+            "commits/$SHA/pulls" => pr_line(pr_labels; head),
+            "git/commits/$SHA" => "t1\n", "git/commits/$HEAD" => tree,
+            "issues/7/events" => labels,
+            "CI.yml/runs?head_sha=$HEAD" => runs, "Breakage.yml/runs?head_sha=$HEAD" => "31\n",
+            "runs/21/jobs" => cpu, "runs/22/jobs" => gpu, "runs/31/jobs" => suite,
+            "runs/31/artifacts" => artifact]
+    end
+    tests(tbl; runs_on=ubuntu, versions=versions, scope="tests") = with_gh(tbl) do
+        decide("o/r", SHA; scope, workflow="CI.yml", job="test", versions, runs_on)
+    end
+    breakage(tbl; group="packages") = with_gh(tbl) do
+        decide("o/r", SHA; scope="breakage", workflow="Breakage.yml", job="break", group)
+    end
+
+    @testset "skipped when the same tree passed" begin
+        r = tests(release())
+        @test !r.run && r.base_run == "21" && occursin("run 21", r.reason)
+        r = tests(release(); runs_on=kkt)            # another caller there, `test-gpu-main` here
+        @test !r.run && r.base_run == "22"
+        r = breakage(release())
+        @test !r.run && r.base_run == "31"           # the baseline is carried from it
+        @test !tests(release(pr_labels=[LABEL])).run # the label changes nothing
+    end
+
+    @testset "any missing piece runs the job" begin
+        @test tests(release(tree="t2")).run
+        @test occursin("tree", tests(release(tree="t2")).reason)
+        @test tests(release(tree=nothing)).run
+        @test tests(release(labels=nothing)).run
+        @test tests(release(labels="run ci github-runner\ntest JuMP backend\n")).run
+        @test tests(release(runs=nothing)).run
+        @test tests(release(runs="")).run
+        @test tests(release(cpu=nothing)).run
+        @test tests(release(); runs_on="[[\"occidata\"]]").run          # another runner
+        @test tests(release(); versions="[\"1.10\",\"1.12\"]").run        # another version
+        @test tests(release(); runs_on="").run                          # unknown matrix
+        @test tests(release(tree="t2", pr_labels=[LABEL])).run
+        for c in ("failure", "cancelled", "null", "skipped")
+            @test tests(release(cpu=replace(cpu, "(1.13, ubuntu-latest)\tsuccess" => "(1.13, ubuntu-latest)\t$c"))).run
+            @test breakage(release(suite=replace(suite, "report\tsuccess" => "report\t$c"))).run
+        end
+        @test breakage(release(artifact="")).run                        # expired, or another group
+        @test breakage(release(); group="").run
+        for scope in ("coverage", "docs")
+            @test tests(release(); scope).run
+        end
+    end
+
+    @testset "the latest outcome counts" begin
+        failed = replace(cpu, "success" => "failure")
+        @test tests(release(gpu=failed)).run                            # 22 is after 21
+        @test !tests(release(cpu=failed, gpu=cpu)).run
+    end
+
+    @testset "a run skipped after a release is a base" begin
+        dir, base, head = repo_with(["docs/src/a.md"])
+        after(; kw...) = with_gh([
+            "commits/$head/pulls" => "8\tdocs/x\t$HEAD\t$LABEL\n",
+            "issues/8/events" => "ocots\n",
+            "runs?branch=main" => "41\t$base\n",
+            "runs/41/jobs" => "test-cpu / test\tskipped\n",
+            "commits/$base/pulls" => pr_line(String[]; head="release/v1.0.0"),
+            "git/commits/$base" => "t1\n",
+            release(; kw...)...]) do
+            decide("o/r", head; scope="tests", workflow="CI.yml", job="test", dir, versions, runs_on=ubuntu)
+        end
+        r = after()
+        @test !r.run && r.base_run == "41"
+        @test after(tree="t2").run                                      # skipped, and nothing proves it
     end
 end
 
