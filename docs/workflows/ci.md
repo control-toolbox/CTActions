@@ -71,7 +71,9 @@ forward-slash glob.
 
 ## What it does
 
-- **GitHub-hosted:** `julia-actions/cache`, then `julia-buildpkg` and `julia-runtest`.
+- **GitHub-hosted:** `julia-actions/cache`, then `julia-buildpkg` and `julia-runtest`. On
+  x86-64, the packages are compiled for a common target, so that the cache is valid on every
+  runner ([Runners](../conventions/runners.md#compiled-code-and-processors)).
 - **Self-hosted:** no cache (the depot persists, see [Runners](../conventions/runners.md)),
   `TMPDIR` moved off the node's `/tmp`, the tests run through `$OCCIDATA_GPU_RUN` (a GPU
   node on `occidata`, nothing elsewhere), and **retried once after purging `compiled/`**,

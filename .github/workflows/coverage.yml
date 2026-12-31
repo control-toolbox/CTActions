@@ -45,6 +45,11 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
     name: coverage
     runs-on: ubuntu-latest
+    env:
+      # Valid on every x86-64 runner: images compiled for the processor of one runner are
+      # rejected on another model (docs/conventions/runners.md#compiled-code-and-processors).
+      # Part of the key of the cache `compiled`, which is not saved again once found.
+      JULIA_CPU_TARGET: haswell
     steps:
       - uses: actions/checkout@v7
 
@@ -74,9 +79,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.julia/compiled
-          key: ${{ runner.os }}-julia-${{ steps.julia.outputs.julia-version }}-compiled-${{ hashFiles('**/Project.toml') }}
+          key: ${{ runner.os }}-julia-${{ steps.julia.outputs.julia-version }}-compiled-${{ env.JULIA_CPU_TARGET }}-${{ hashFiles('**/Project.toml') }}
           restore-keys: |
-            ${{ runner.os }}-julia-${{ steps.julia.outputs.julia-version }}-compiled-
+            ${{ runner.os }}-julia-${{ steps.julia.outputs.julia-version }}-compiled-${{ env.JULIA_CPU_TARGET }}-
 
       # 🧱 Exécuter les tests
       - uses: julia-actions/julia-runtest@latest
