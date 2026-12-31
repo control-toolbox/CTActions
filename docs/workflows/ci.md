@@ -77,6 +77,10 @@ forward-slash glob.
   registries are not in the cache: they were half of it or more (about 620 MB per job), and
   the caches of a repository are limited to 10 GB, beyond which GitHub deletes the least
   recently used ones (CTActions#196). General comes from the package server in each job.
+  After the tests, the job `prune-caches` keeps the newest cache of each cell on the branch of
+  the run, `main` included, and deletes the previous ones. It needs `actions: write`, which
+  the default token has in our repositories; a caller that sets `permissions` without it gets a
+  warning and keeps its caches.
 - **Self-hosted:** no cache (the depot persists, see [Runners](../conventions/runners.md)),
   `TMPDIR` moved off the node's `/tmp`, the tests run through `$OCCIDATA_GPU_RUN` (a GPU
   node on `occidata`, nothing elsewhere), and **retried once after purging `compiled/`**,
