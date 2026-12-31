@@ -5,8 +5,9 @@ description: >
   request from a fork: GitHub passes no secret to it), from the public HTTPS URL, with
   General alongside, since a depot whose only registry is ct-registry has no General.
   Skipped on a pull request that sets a stable version (REL4: a stable release resolves from
-  General alone), unless `skip_on_stable` is 'false'. Julia must be set up and the repository
-  checked out before.
+  General alone), unless `skip_on_stable` is 'false': on a GitHub-hosted runner, the registries
+  a cache restored are then removed, and General is added afresh. Julia must be set up, the
+  repository checked out and the caches restored before.
 
 inputs:
   key:
@@ -46,6 +47,12 @@ runs:
         echo "stable=$stable" >> "$GITHUB_OUTPUT"
         [ "$stable" = true ] && echo "::notice::Stable release pull request: ct-registry is not added (REL4, General alone)."
         exit 0
+
+    # The registries restored by a cache may hold ct-registry and an old General (CTActions#190).
+    - name: General alone (stable release)
+      if: steps.mode.outputs.stable == 'true'
+      shell: bash
+      run: julia --startup-file=no "${{ github.action_path }}/general_alone.jl"
 
     - name: Add ct-registry (SSH key)
       if: steps.mode.outputs.stable != 'true' && inputs.key != ''

@@ -90,7 +90,11 @@ forward-slash glob.
 - **Stable release pull requests run without `ct-registry`:** on a pull request (a
   `pull_request` run, or a run dispatched by its label, which carries the pull request in its
   `pr` input) whose `Project.toml` sets a stable version other than the base's (`release.jl stable-release`),
-  the `add-ct-registry` action adds nothing, so the tests see what General serves (`REL4`).
+  the `add-ct-registry` action does not add it, so the tests see what General serves (`REL4`).
+  On a GitHub-hosted runner, it also removes the registries that the cache restored
+  (ct-registry and an old General, CTActions#190), adds General afresh, and fails if another
+  registry remains. On a self-hosted runner, whose depot is permanent and shared, it removes
+  nothing: a warning says so when the job still sees ct-registry.
   Its input `skip_on_stable: 'false'` keeps the registry; [Breakage](breakage-suite.md) sets it,
   since the dependents may need betas of their own. When the base `Project.toml` cannot be
   read, the registry is added as usual.

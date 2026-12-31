@@ -95,7 +95,7 @@ can be exercised alone gets its own test workflow (`guard-tests.yml`).
 
 **Shows in.** `release-tests.yml`, `compat-prune-tests.yml` (with a real dry run),
 `breakage-tests.yml`, `ci-main-tests.yml`, `label-dispatch-tests.yml`, `guard-tests.yml`,
-`select-gpu-tests.yml`, `trim-tests.yml`;
+`select-gpu-tests.yml`, `trim-tests.yml`, `add-ct-registry-tests.yml`;
 the release tests also check invariants of `release.yml` and of the caller in its
 documentation.
 

@@ -87,7 +87,7 @@ why it is built so (design), and what tests it.
 | Theme | Guide | Reference | Design | Tests |
 | --- | --- | --- | --- | --- |
 | Pull requests: labels, dispatch, statuses, `main` | [pull-requests](guides/pull-requests.md) | [label-dispatch](workflows/label-dispatch.md), [guard](workflows/guard.md), [superseded runs](workflows/superseded-runs.md), [ci on main](workflows/ci-on-main.md), [labels](conventions/labels.md) | [pull-request triggers](design/pull-request-triggers.md) | `label-dispatch-tests`, `guard-tests`, `ci-main-tests` |
-| Tests and runners | [testing](guides/testing.md) | [ci](workflows/ci.md), [ci-gpu](workflows/ci-gpu.md), [select-gpu-runner](workflows/select-gpu-runner.md), [coverage](workflows/coverage.md), [trim](workflows/trim.md), [runners](conventions/runners.md) | [tests and runners](design/testing-runners.md) | `select-gpu-tests`, `trim-tests`; the rest lint only |
+| Tests and runners | [testing](guides/testing.md) | [ci](workflows/ci.md), [ci-gpu](workflows/ci-gpu.md), [select-gpu-runner](workflows/select-gpu-runner.md), [coverage](workflows/coverage.md), [trim](workflows/trim.md), [runners](conventions/runners.md) | [tests and runners](design/testing-runners.md) | `add-ct-registry-tests`, `select-gpu-tests`, `trim-tests`; the rest lint only |
 | Documentation | [documentation](guides/documentation.md) | [documentation](workflows/documentation.md), [preview cleanup](workflows/documentation-preview-cleanup.md) | [documentation](design/documentation.md) | lint only |
 | Breakage | [breakage](guides/breakage.md) | [breakage-suite](workflows/breakage-suite.md) | [breakage](design/breakage.md) | `breakage-tests` |
 | Dependencies (`[compat]`) | [dependencies](guides/dependencies.md) | [compat-helper](workflows/compat-helper.md), [compat-prune](workflows/compat-prune.md) | in [compat-prune § Why](workflows/compat-prune.md#why) | `compat-prune-tests` |
@@ -134,6 +134,7 @@ Across all themes: [Principles](principles.md). Every workflow passes `lint-work
 | [`guard-tests.yml`](workflows/guard.md#testing-a-change) | Self-test of `guard.yml`: `run` follows the state of the pull request | PR touching it, by hand |
 | [`label-dispatch-tests.yml`](workflows/label-dispatch.md#testing-a-change) | Self-test of the mapping label → workflow of `label-dispatch.yml` | PR or push touching it, by hand |
 | [`ci-main-tests.yml`](workflows/ci-on-main.md#testing-a-change-to-this-mechanism) | Self-test of the changes-only decision (`scripts/ci-main`) | PR or push touching it, by hand |
+| [`add-ct-registry-tests.yml`](workflows/ci.md#what-it-does) | Self-test of the action `add-ct-registry` on a stable release: General alone remains | PR or push touching it, by hand |
 | [`select-gpu-tests.yml`](workflows/select-gpu-runner.md#rules) | Self-test of the GPU runner choice (`scripts/select-gpu`) | PR or push touching it, by hand |
 | [`trim-tests.yml`](workflows/trim.md#tests) | Self-test of the check with juliac (`scripts/trim`), and of `trim.yml` on a small package | PR or push touching it, by hand |
 | [`breakage-tests.yml`](workflows/breakage-suite.md#tests) | Self-test of the breakage report (`scripts/breakage`) | PR or push touching it, by hand |
