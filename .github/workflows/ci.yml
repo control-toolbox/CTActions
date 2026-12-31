@@ -381,26 +381,7 @@ jobs:
       - name: Delete the previous caches of the tests
         continue-on-error: true
         timeout-minutes: 5
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          REF: ${{ github.ref }}
-          PREFIX: julia-cache;workflow=${{ github.workflow }};job=test;
-        run: |
-          # one line per cache; those of a cell differ only by the end of the key, `run_id=...`
-          gh api --paginate -X GET "repos/$REPO/actions/caches" -f per_page=100 -f ref="$REF" -f key="$PREFIX" \
-            --jq '.actions_caches[] | {id, key, created_at, size_in_bytes}' > caches.json
-          jq -rs --arg prefix "$PREFIX" '
-            map(select(.key | startswith($prefix) and test("run_id=[0-9]+;run_attempt=[0-9]+$")))
-            | group_by(.key | sub("run_id=[0-9]+;run_attempt=[0-9]+$"; ""))
-            | map(sort_by(.created_at) | .[:-1]) | add // []
-            | .[] | [.id, (.size_in_bytes / 1e6 | floor), .key] | @tsv' caches.json > old.tsv
-          echo "$(jq -s length caches.json) caches of the tests on $REF, $(wc -l < old.tsv) to delete"
-          while IFS=$'\t' read -r id size key; do
-            if gh api -X DELETE "repos/$REPO/actions/caches/$id" > /dev/null; then
-              echo "Deleted: $key ($size MB)"
-            else
-              echo "::warning::Cache not deleted (the caller must grant \`actions: write\`): $key"
-            fi
-          done < old.tsv
+        uses: control-toolbox/CTActions/.github/actions/prune-caches@main
+        with:
+          prefix: julia-cache;workflow=${{ github.workflow }};job=test;
+          suffix: run_id=[0-9]+;run_attempt=[0-9]+

@@ -65,9 +65,12 @@ jobs:
           key: ${{ secrets.SSH_KEY }}
           registry: control-toolbox/ct-registry
 
+      # Restored here, saved at the end of the job (not by `actions/cache`, which saves after the
+      # last step): the previous ones can then be deleted.
       # 🧰 Cache des artefacts Julia (binaries téléchargés)
       - name: Cache Julia artifacts
-        uses: actions/cache@v6
+        id: artifacts
+        uses: actions/cache/restore@v6
         with:
           path: ~/.julia/artifacts
           key: ${{ runner.os }}-julia-${{ steps.julia.outputs.julia-version }}-artifacts-${{ hashFiles('**/Project.toml') }}
@@ -76,7 +79,8 @@ jobs:
 
       # ⚡ Cache du code précompilé (.ji)
       - name: Cache Julia compiled code
-        uses: actions/cache@v6
+        id: compiled
+        uses: actions/cache/restore@v6
         with:
           path: ~/.julia/compiled
           key: ${{ runner.os }}-julia-${{ steps.julia.outputs.julia-version }}-compiled-${{ env.JULIA_CPU_TARGET }}-${{ hashFiles('**/Project.toml') }}
@@ -87,6 +91,33 @@ jobs:
       - uses: julia-actions/julia-runtest@latest
         with:
           test_args: ${{ inputs.test_args }}
+
+      # Not on a tag: only another run on the same tag could restore them (CTActions#196).
+      - name: Save the artifacts
+        if: ${{ !startsWith(github.ref, 'refs/tags/') && steps.artifacts.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.julia/artifacts
+          key: ${{ steps.artifacts.outputs.cache-primary-key }}
+
+      - name: Save the compiled code
+        if: ${{ !startsWith(github.ref, 'refs/tags/') && steps.compiled.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.julia/compiled
+          key: ${{ steps.compiled.outputs.cache-primary-key }}
+
+      # The keys end with the hash of the Project.toml files: a new set at every change of them.
+      - name: Delete the previous caches
+        if: ${{ !startsWith(github.ref, 'refs/tags/') && github.event.pull_request.head.repo.fork != true }}
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: control-toolbox/CTActions/.github/actions/prune-caches@main
+        with:
+          prefix: ${{ runner.os }}-julia-${{ steps.julia.outputs.julia-version }}-
+          suffix: '[0-9a-f]{64}'
 
       # 📊 Générer les fichiers de couverture
       - uses: julia-actions/julia-processcoverage@latest

@@ -53,7 +53,7 @@ Callers reference a reusable workflow by its full path, pinned to `@main`:
 **Pinning another ref does not freeze everything.** A caller pinned to a tag or a commit
 of CTActions gets that version of the workflow it names, but not of what that workflow
 uses in turn: the reusable workflows call `guard.yml`, `pr-status.yml`,
-`select-gpu-runner.yml` and the action `add-ct-registry` at `@main` (a `uses:` takes no
+`select-gpu-runner.yml` and the actions `add-ct-registry` and `prune-caches` at `@main` (a `uses:` takes no
 expression), and check out the scripts at `ctactions_ref`, `main` by default. To freeze
 a pipeline, pin the caller **and** pass `ctactions_ref` the same commit: the scripts and
 the top workflow are then frozen, the four nested pieces still follow `main`. CTActions
@@ -135,6 +135,7 @@ Across all themes: [Principles](principles.md). Every workflow passes `lint-work
 | [`label-dispatch-tests.yml`](workflows/label-dispatch.md#testing-a-change) | Self-test of the mapping label → workflow of `label-dispatch.yml` | PR or push touching it, by hand |
 | [`ci-main-tests.yml`](workflows/ci-on-main.md#testing-a-change-to-this-mechanism) | Self-test of the changes-only decision (`scripts/ci-main`) | PR or push touching it, by hand |
 | [`add-ct-registry-tests.yml`](workflows/ci.md#what-it-does) | Self-test of the action `add-ct-registry` on a stable release: General alone remains | PR or push touching it, by hand |
+| [`prune-caches-tests.yml`](workflows/ci.md#what-it-does) | Self-test of the action `prune-caches`, which deletes the previous caches | PR or push touching it, by hand |
 | [`select-gpu-tests.yml`](workflows/select-gpu-runner.md#rules) | Self-test of the GPU runner choice (`scripts/select-gpu`) | PR or push touching it, by hand |
 | [`trim-tests.yml`](workflows/trim.md#tests) | Self-test of the check with juliac (`scripts/trim`), and of `trim.yml` on a small package | PR or push touching it, by hand |
 | [`breakage-tests.yml`](workflows/breakage-suite.md#tests) | Self-test of the breakage report (`scripts/breakage`) | PR or push touching it, by hand |
