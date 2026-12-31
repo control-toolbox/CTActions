@@ -164,11 +164,10 @@ jobs:
       # ---------------------------
       # Julia caching (conditional based on runner type)
       # ---------------------------
-      # Must precede "Add ct-registry": julia-actions/cache also restores a
-      # cached ~/.julia/registries, but skips that restore with "Julia depot
-      # registries already exist" if a registry-adding step already ran first —
-      # forcing every run to re-clone the (large) General + ct-registry
-      # registries via git instead of reusing the cache.
+      # The registries are not cached: they made half of each cache or more (about 620 MB
+      # compressed, the git history of General) and pushed the caches of a repository out of
+      # its 10 GB (CTActions#196). "Add ct-registry" gets them afresh in every job,
+      # General from the package server in a few seconds.
       - name: Cache Julia packages (GitHub-hosted runners)
         if: inputs.runner_type == 'github'
         uses: julia-actions/cache@v2
@@ -178,6 +177,7 @@ jobs:
           # the one that compiles for the target ("Precompiled image ... not available with
           # flags"), and the job fails.
           cache-name: julia-cache;workflow=${{ github.workflow }};job=${{ github.job }}${{ env.JULIA_CPU_TARGET && format(';cpu={0}', env.JULIA_CPU_TARGET) || '' }}
+          cache-registries: 'false'
 
       # julia-actions/setup-julia does not set JULIA_DEPOT_PATH, so different
       # self-hosted runners can have different real depot locations (e.g. a
@@ -200,7 +200,7 @@ jobs:
       # ---------------------------
       # Add ct-registry
       # ---------------------------
-      # add-julia-registry invokes bare `ssh-agent`/`ssh-add`/`ssh-keyscan` (PATH
+      # add-ct-registry invokes bare `ssh-agent`/`ssh-add`/`ssh-keyscan` (PATH
       # lookup, not a hardcoded path). By default that resolves to Windows'
       # System32 OpenSSH port, which (a) treats a bare `ssh-agent` invocation as a
       # Windows-service start rather than forking a background agent, failing with
@@ -222,7 +222,7 @@ jobs:
         with:
           key: ${{ secrets.SSH_KEY }}
 
-      # add-julia-registry's own ssh-agent (started above) is only ever talked to
+      # add-ct-registry's own ssh-agent (started above) is only ever talked to
       # by system `git`/`ssh`, which is why that step succeeds. Pkg's later git
       # operations in the "Build Julia package" step below — the registry
       # re-fetch during instantiate, and any git-sourced dependency clone (e.g.
@@ -366,3 +366,26 @@ jobs:
           include-hidden-files: ${{ inputs.upload_artifact_include_hidden_files }}
           # 0 keeps the repository default retention
           retention-days: ${{ fromJSON(inputs.upload_artifact_retention_days || '0') }}
+
+  # Keeps one cache for each cell of `test` on the ref of the run, the newest: the caches of a
+  # repository are limited to 10 GB, and a set of them is saved at every run (CTActions#196).
+  # julia-actions/cache deletes none on the default branch, and keeps one set too many
+  # elsewhere (it deletes before it saves). After the tests, and cell by cell: a cell that
+  # failed, and saved nothing, keeps its previous cache.
+  # No `permissions`: asking for more than the caller grants would stop its whole workflow.
+  # Without `actions: write`, a warning says that nothing is deleted.
+  prune-caches:
+    needs: test
+    if: ${{ !cancelled() && inputs.runner_type == 'github' && needs.test.result != 'skipped' && github.event.pull_request.head.repo.fork != true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # On the step, not on the job: the job then ends as a success, as `release.jl ready`
+      # requires of every job of the run.
+      - name: Delete the previous caches of the tests
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: control-toolbox/CTActions/.github/actions/prune-caches@main
+        with:
+          prefix: julia-cache;workflow=${{ github.workflow }};job=test;
+          suffix: run_id=[0-9]+;run_attempt=[0-9]+

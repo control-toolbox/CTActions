@@ -73,7 +73,14 @@ forward-slash glob.
 
 - **GitHub-hosted:** `julia-actions/cache`, then `julia-buildpkg` and `julia-runtest`. On
   x86-64, the packages are compiled for a common target, so that the cache is valid on every
-  runner ([Runners](../conventions/runners.md#compiled-code-and-processors)).
+  runner ([Runners](../conventions/runners.md#compiled-code-and-processors)). The
+  registries are not in the cache: they were half of it or more (about 620 MB per job), and
+  the caches of a repository are limited to 10 GB, beyond which GitHub deletes the least
+  recently used ones (CTActions#196). General comes from the package server in each job.
+  After the tests, the job `prune-caches` (action `.github/actions/prune-caches`) keeps the newest cache of each cell on the branch of
+  the run, `main` included, and deletes the previous ones. It needs `actions: write`, which
+  the default token has in our repositories; a caller that sets `permissions` without it gets a
+  warning and keeps its caches.
 - **Self-hosted:** no cache (the depot persists, see [Runners](../conventions/runners.md)),
   `TMPDIR` moved off the node's `/tmp`, the tests run through `$OCCIDATA_GPU_RUN` (a GPU
   node on `occidata`, nothing elsewhere), and **retried once after purging `compiled/`**,
@@ -85,7 +92,7 @@ forward-slash glob.
   compatibility (JET 0.12 needs Julia ≥ 1.11), which makes resolution fail. The newest
   versions are still tested on the newer Julia versions.
 - **Windows with `ct-registry`:** Git's own OpenSSH client and Pkg's CLI git, because
-  Windows' OpenSSH and Julia's LibGit2 cannot use the agent `add-julia-registry` starts
+  Windows' OpenSSH and Julia's LibGit2 cannot use the agent `add-ct-registry` starts
   (details in the workflow's comments).
 - **Stable release pull requests run without `ct-registry`:** on a pull request (a
   `pull_request` run, or a run dispatched by its label, which carries the pull request in its

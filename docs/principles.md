@@ -95,7 +95,8 @@ can be exercised alone gets its own test workflow (`guard-tests.yml`).
 
 **Shows in.** `release-tests.yml`, `compat-prune-tests.yml` (with a real dry run),
 `breakage-tests.yml`, `ci-main-tests.yml`, `label-dispatch-tests.yml`, `guard-tests.yml`,
-`select-gpu-tests.yml`, `trim-tests.yml`, `add-ct-registry-tests.yml`;
+`select-gpu-tests.yml`, `trim-tests.yml`, `add-ct-registry-tests.yml`,
+`prune-caches-tests.yml`;
 the release tests also check invariants of `release.yml` and of the caller in its
 documentation.
 
@@ -209,7 +210,7 @@ environment requires it). Every reusable workflow that runs a script of CTAction
 
 **Limit, documented ([how to freeze](README.md#centralize-then-call)).** Pinning a caller to a tag of CTActions does **not**
 freeze everything: inside, the reusable workflows call `guard.yml`, `pr-status.yml`,
-`select-gpu-runner.yml` and the action `add-ct-registry` at `@main` (a `uses:` takes no
+`select-gpu-runner.yml` and the actions `add-ct-registry` and `prune-caches` at `@main` (a `uses:` takes no
 expression), and `ctactions_ref` defaults to `main`. CTActions has no version yet (CTActions#163).
 
 ## 11. Simple, and only what is needed
