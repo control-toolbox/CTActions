@@ -63,15 +63,6 @@ on:
         required: false
         type: boolean
         default: true
-      # TEMPORARY (measure of #196)
-      cache_registries:
-        required: false
-        type: string
-        default: 'true'
-      cache_artifacts:
-        required: false
-        type: string
-        default: 'true'
     secrets:
       SSH_KEY:
         required: false
@@ -183,8 +174,6 @@ jobs:
           # the one that compiles for the target ("Precompiled image ... not available with
           # flags"), and the job fails.
           cache-name: julia-cache;workflow=${{ github.workflow }};job=${{ github.job }}${{ env.JULIA_CPU_TARGET && format(';cpu={0}', env.JULIA_CPU_TARGET) || '' }}
-          cache-registries: ${{ inputs.cache_registries }}
-          cache-artifacts: ${{ inputs.cache_artifacts }}
 
       # julia-actions/setup-julia does not set JULIA_DEPOT_PATH, so different
       # self-hosted runners can have different real depot locations (e.g. a
@@ -342,27 +331,6 @@ jobs:
           echo "::warning::Tests failed on first attempt — purging $COMPILED_DIR in case it's a stale precompile cache, then retrying once"
           rm -rf "$COMPILED_DIR"
           run_tests
-
-      # TEMPORARY (measure of #196): compressed size of each folder of the depot, and the time
-      # of other ways to get General. In the baseline only, first attempt only.
-      - name: Measure the depot (temporary)
-        if: inputs.runner_type == 'github' && inputs.cache_registries == 'true' && github.run_attempt == 1
-        continue-on-error: true
-        timeout-minutes: 6
-        shell: bash
-        run: |
-          cd ~/.julia
-          for d in *; do
-            [ -d "$d" ] && echo "MEASURE size $d $(tar -cf - "$d" | zstd -q -T0 | wc -c) bytes"
-          done
-          cd "$RUNNER_TEMP"
-          t=$SECONDS; git clone -q --depth 1 git@github.com:JuliaRegistries/General.git g1 || true
-          echo "MEASURE shallow clone of General: $((SECONDS-t)) s"
-          t=$SECONDS
-          JULIA_PKG_SERVER_REGISTRY_PREFERENCE=eager julia --startup-file=no -e '
-            pushfirst!(DEPOT_PATH, mktempdir()); using Pkg; Pkg.Registry.add("General")
-            println("MEASURE from the server: ", readdir(joinpath(DEPOT_PATH[1], "registries")))' || true
-          echo "MEASURE General from the package server: $((SECONDS-t)) s"
 
       - name: Warn on an incomplete artifact request
         if: ${{ always() && ((inputs.upload_artifact_path != '') != (inputs.upload_artifact_name != '')) }}
