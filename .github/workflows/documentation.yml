@@ -105,7 +105,17 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: ${{ inputs.timeout_minutes }}
+    env:
+      # Julia compiles package images for the processor it runs on, and rejects them on a
+      # runner whose processor lacks a feature: the cache `compiled` was then restored for
+      # nothing (docs/workflows/documentation.md#cache-of-the-compiled-code). `haswell`
+      # (AVX2) is supported by every x86-64 runner seen. It is part of the key of the cache.
+      JULIA_CPU_TARGET: haswell
     steps:
+      # The processor differs between the runners, and the logs do not say it otherwise.
+      - name: Show the processor
+        run: lscpu | grep 'Model name'
+
       - uses: actions/checkout@v7
 
       # DocumenterVitepress decides from the local tags whether a release is the latest one
@@ -142,9 +152,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.julia/compiled
-          key: ${{ runner.os }}-julia-${{ steps.julia.outputs.julia-version }}-compiled-${{ hashFiles('**/Project.toml') }}
+          key: ${{ runner.os }}-julia-${{ steps.julia.outputs.julia-version }}-compiled-${{ env.JULIA_CPU_TARGET }}-${{ hashFiles('**/Project.toml') }}
           restore-keys: |
-            ${{ runner.os }}-julia-${{ steps.julia.outputs.julia-version }}-compiled-
+            ${{ runner.os }}-julia-${{ steps.julia.outputs.julia-version }}-compiled-${{ env.JULIA_CPU_TARGET }}-
 
       - uses: julia-actions/julia-buildpkg@latest
 
