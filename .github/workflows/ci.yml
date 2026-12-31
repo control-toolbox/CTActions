@@ -374,10 +374,13 @@ jobs:
     needs: test
     if: ${{ !cancelled() && inputs.runner_type == 'github' && needs.test.result != 'skipped' && github.event.pull_request.head.repo.fork != true }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    continue-on-error: true
+    timeout-minutes: 10
     steps:
+      # On the step, not on the job: the job then ends as a success, as `release.jl ready`
+      # requires of every job of the run.
       - name: Delete the previous caches of the tests
+        continue-on-error: true
+        timeout-minutes: 5
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
