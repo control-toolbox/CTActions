@@ -381,7 +381,7 @@ jobs:
       - name: Delete the previous caches of the tests
         continue-on-error: true
         timeout-minutes: 5
-        uses: control-toolbox/CTActions/.github/actions/prune-caches@main
+        uses: control-toolbox/CTActions/.github/actions/prune-caches@prune-docs-caches
         with:
           prefix: julia-cache;workflow=${{ github.workflow }};job=test;
           suffix: run_id=[0-9]+;run_attempt=[0-9]+
