@@ -211,7 +211,7 @@ jobs:
         if: ${{ !startsWith(github.ref, 'refs/tags/') && github.event.pull_request.head.repo.fork != true }}
         continue-on-error: true
         timeout-minutes: 5
-        uses: control-toolbox/CTActions/.github/actions/prune-caches@prune-docs-caches
+        uses: control-toolbox/CTActions/.github/actions/prune-caches@main
         with:
           prefix: ${{ runner.os }}-julia-${{ steps.julia.outputs.julia-version }}-
           suffix: '[0-9a-f]{64}'
