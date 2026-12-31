@@ -162,7 +162,8 @@ jobs:
       # ---------------------------
       # The registries are not cached: they made half of each cache or more (about 620 MB
       # compressed, the git history of General) and pushed the caches of a repository out of
-      # its 10 GB (CTActions#196). "Add ct-registry" gets them afresh in every job.
+      # its 10 GB (CTActions#196). "Add ct-registry" gets them afresh in every job,
+      # General from the package server in a few seconds.
       - name: Cache Julia packages (GitHub-hosted runners)
         if: inputs.runner_type == 'github'
         uses: julia-actions/cache@v2
@@ -195,7 +196,7 @@ jobs:
       # ---------------------------
       # Add ct-registry
       # ---------------------------
-      # add-julia-registry invokes bare `ssh-agent`/`ssh-add`/`ssh-keyscan` (PATH
+      # add-ct-registry invokes bare `ssh-agent`/`ssh-add`/`ssh-keyscan` (PATH
       # lookup, not a hardcoded path). By default that resolves to Windows'
       # System32 OpenSSH port, which (a) treats a bare `ssh-agent` invocation as a
       # Windows-service start rather than forking a background agent, failing with
@@ -217,7 +218,7 @@ jobs:
         with:
           key: ${{ secrets.SSH_KEY }}
 
-      # add-julia-registry's own ssh-agent (started above) is only ever talked to
+      # add-ct-registry's own ssh-agent (started above) is only ever talked to
       # by system `git`/`ssh`, which is why that step succeeds. Pkg's later git
       # operations in the "Build Julia package" step below — the registry
       # re-fetch during instantiate, and any git-sourced dependency clone (e.g.

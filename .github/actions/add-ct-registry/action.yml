@@ -1,7 +1,9 @@
 name: Add ct-registry
 description: >
-  Adds control-toolbox's ct-registry to the Julia depot. With a key (the SSH key of the
-  organization), through julia-actions/add-julia-registry as before. Without one (a pull
+  Adds General and control-toolbox's ct-registry to the Julia depot. With a key (the SSH key of
+  the organization), git uses SSH for GitHub in the rest of the job: on a GitHub-hosted runner,
+  General comes from the package server (add_with_key.sh); on a self-hosted runner, whose depot
+  is permanent, through julia-actions/add-julia-registry. Without a key (a pull
   request from a fork: GitHub passes no secret to it), from the public HTTPS URL, with
   General alongside, since a depot whose only registry is ct-registry has no General.
   Skipped on a pull request that sets a stable version (REL4: a stable release resolves from
@@ -54,8 +56,15 @@ runs:
       shell: bash
       run: julia --startup-file=no "${{ github.action_path }}/general_alone.jl"
 
-    - name: Add ct-registry (SSH key)
-      if: steps.mode.outputs.stable != 'true' && inputs.key != ''
+    - name: Add ct-registry (SSH key, GitHub-hosted runner)
+      if: steps.mode.outputs.stable != 'true' && inputs.key != '' && runner.environment == 'github-hosted'
+      shell: bash
+      env:
+        SSH_KEY: ${{ inputs.key }}
+      run: bash "${{ github.action_path }}/add_with_key.sh"
+
+    - name: Add ct-registry (SSH key, self-hosted runner)
+      if: steps.mode.outputs.stable != 'true' && inputs.key != '' && runner.environment != 'github-hosted'
       uses: julia-actions/add-julia-registry@v2
       env:
         SHELL: /bin/bash
