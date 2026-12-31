@@ -28,6 +28,10 @@ inputs:
     description: "The input `runs_on` of ci.yml (JSON array), for the scope tests"
     required: false
     default: ''
+  test_args:
+    description: "The input `test_args` of ci.yml, for the scope tests"
+    required: false
+    default: ''
   group:
     description: "The input `group` of breakage-suite.yml, for the scope breakage"
     required: false
@@ -61,6 +65,7 @@ runs:
         ACTORS: ${{ inputs.actors }}
         VERSIONS: ${{ inputs.versions }}
         RUNS_ON: ${{ inputs.runs_on }}
+        TEST_ARGS: ${{ inputs.test_args }}
         GROUP: ${{ inputs.group }}
         WORKFLOW_REF: ${{ github.workflow_ref }}
       run: |
@@ -68,4 +73,4 @@ runs:
         julia --startup-file=no "$GITHUB_ACTION_PATH/../../../scripts/ci-main/changes.jl" \
           --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" --scope "$SCOPE" --job "$JOB" \
           --workflow "${WORKFLOW_REF%%@*}" --event "$GITHUB_EVENT_NAME" --ref "$GITHUB_REF" \
-          --run-id "$GITHUB_RUN_ID" --versions "$VERSIONS" --runs-on "$RUNS_ON" --group "$GROUP"
+          --run-id "$GITHUB_RUN_ID" --versions "$VERSIONS" --runs-on "$RUNS_ON" --test-args "$TEST_ARGS" --group "$GROUP"

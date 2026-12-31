@@ -133,15 +133,15 @@ run again (rule 3), when all of these hold:
 - the tree of the merge commit **is** the tree of the head of the PR. The two hashes are
   compared: `main` can move between the check of the PR and its merge;
 - **tests**: every cell of the matrix (`versions` × `runs_on` of the call) ran on that head, and
-  its latest outcome is a success. The cells are compared by name without the caller, such as
-  `test (1.13, kkt)`: the GPU job is `test-gpu-kkt` on a PR and `test-gpu-main` on `main`. If
-  `main` picks a runner that the PR did not use, the job runs;
+  its latest outcome is a success, for a call with the same `test_args`. The caller may have
+  another name: the GPU job is `test-gpu-kkt` on a PR and `test-gpu-main` on `main`. If `main`
+  picks a runner that the PR did not use, the job runs. If the `test_args` of the call on the PR
+  is an expression, as in OptimalControlProblems.jl, where labels choose the tests, what it was
+  cannot be told, and the job runs. The other inputs of the call are not compared;
 - **breakage**: the latest run on that head with a report of the same `group` has only
   successes, and its artifact has not expired;
 - the runs were dispatched on the branch by a label ([label-dispatch](label-dispatch.md)).
-  They test the head itself; a `pull_request` run tests a merge with the `main` of that time;
-- no label starting with `test ` was ever set on the PR: such a label restricts the tests
-  (OptimalControlProblems.jl).
+  They test the head itself; a `pull_request` run tests a merge with the `main` of that time.
 
 If one is missing, or cannot be read, the job runs (rule 4) and the job summary says why.
 **Coverage and documentation always run**: a PR does not run the coverage, and publishes at

@@ -118,6 +118,7 @@ jobs:
       job: test
       versions: ${{ inputs.versions }}
       runs_on: ${{ inputs.runs_on }}
+      test_args: ${{ inputs.test_args }}
       ctactions_ref: ${{ inputs.ctactions_ref }}
       actors: ${{ vars.CT_CI_CHANGES_ONLY_ACTORS }}
 

@@ -13,6 +13,7 @@
 #                    --workflow FILE --job ID [--event push] [--ref refs/heads/main]
 #                    [--run-id N] [--dir DIR]
 #                    [--versions JSON --runs-on JSON]   the matrix of the job (scope tests)
+#                    [--test-args ARGS]                 its tests (scope tests)
 #                    [--group G]                        the suite (scope breakage)
 #
 # Prints `run=true|false`, `base_run=ID` (the run the diff starts from, or the run of the release pull request that stands for this one, if any) and `reason=…`, and appends them to $GITHUB_OUTPUT when set.
@@ -126,6 +127,32 @@ end
 "The name of a job without its callers: `test (1.13, kkt)` for `test-gpu-kkt / test (1.13, kkt)`."
 inner_name(name::AbstractString) = String(last(split(name, " / ")))
 
+"""
+    caller_test_args(workflow) -> Dict{String,Union{String,Nothing}}
+
+The `test_args` that each top-level job of a workflow file (its text) gives to the workflow it
+calls: `""` when it gives none, `nothing` when it is not a plain value on one line (an
+expression, for example), since what it was in a past run cannot be told.
+"""
+function caller_test_args(workflow::AbstractString)
+    callers = Dict{String,Union{String,Nothing}}()
+    injobs, job = false, nothing
+    for line in eachline(IOBuffer(workflow))
+        startswith(lstrip(line), "#") && continue
+        if occursin(r"^\S", line)
+            injobs, job = occursin(r"^jobs:\s*(#.*)?$", line), nothing
+        elseif injobs && (m = match(r"^  ([A-Za-z0-9_-]+):\s*(#.*)?$", line)) !== nothing
+            job = String(m[1])
+            callers[job] = ""
+        elseif job !== nothing && (m = match(r"^      test_args:\s*(.*)$", line)) !== nothing
+            v = match(r"^(?:'([^']*)'|\"([^\"\\]*)\"|([A-Za-z0-9_./-]+(?: [A-Za-z0-9_./-]+)*))\s*(?:#.*)?$", m[1])
+            value = v === nothing ? nothing : something(v[1], v[2], v[3])
+            callers[job] = value === nothing || occursin("\${{", value) ? nothing : String(value)
+        end
+    end
+    return callers
+end
+
 "The tree of a commit, or `nothing`."
 function tree_of(repo, sha)
     out = gh("api", "repos/$repo/git/commits/$sha", "--jq", ".tree.sha")
@@ -142,30 +169,28 @@ function executed_jobs(repo, run)
 end
 
 """
-    proven_on_pr(repo, sha, pr; scope, workflow, cells, group) -> (; run, reason)
+    proven_on_pr(repo, sha, pr; scope, workflow, cells, test_args, group) -> (; run, reason)
 
 Whether the release pull request `pr`, merged as `sha`, has already run and passed what this
 job would run: `run` is the id of a run on its head that proves it, or `nothing`, and `reason`
 says why. The proof needs all of these:
 
 - the merge commit has the tree of the head of the pull request;
-- no label starting with `test ` was ever set on it: such a label restricts the tests;
-- scope `tests`: every cell of `cells` ran, and its latest outcome is `success`;
+- scope `tests`: every cell of `cells` ran, called with the same `test_args`, and its latest
+  outcome is `success`. The job that calls has another name on a pull request
+  (`test-gpu-kkt`, `test-gpu-main` on `main`), and two callers may share a cell with
+  different tests, so `test_args` is read in the workflow file for the caller of each job;
 - scope `breakage`: the latest run that left the report of `group` has nothing but successes.
 
 Only the runs dispatched on the branch count: they check out the head itself, where a
 `pull_request` run checks out a merge with the `main` of that time.
 """
-function proven_on_pr(repo, sha, pr; scope, workflow, cells=String[], group="")
+function proven_on_pr(repo, sha, pr; scope, workflow, cells=String[], test_args="", group="")
     no(reason) = (; run=nothing, reason)
     scope in ("tests", "breakage") || return no("the scope $scope always runs after a release")
     merge, head = tree_of(repo, sha), tree_of(repo, pr.head_sha)
     (merge === nothing || head === nothing) && return no("cannot read the trees of the merge and of the pull request")
     merge == head || return no("the merge does not have the tree of the head of the pull request")
-    labels = gh("api", "repos/$repo/issues/$(pr.number)/events", "--paginate", "--jq",
-                ".[] | select(.event == \"labeled\") | .label.name")
-    labels === nothing && return no("cannot read the labels of the pull request")
-    any(startswith("test "), split(labels, '\n')) && return no("a label restricted the tests of the pull request")
     out = gh("api", "repos/$repo/actions/workflows/$workflow/runs?head_sha=$(pr.head_sha)&event=workflow_dispatch&per_page=100",
              "--jq", ".workflow_runs[] | select(.head_branch == \"$(pr.head_ref)\") | .id")
     out === nothing && return no("cannot read the runs of the pull request")
@@ -186,33 +211,38 @@ function proven_on_pr(repo, sha, pr; scope, workflow, cells=String[], group="")
         return no("no report of the suite `$group` on the head of the pull request")
     end
     isempty(cells) && return no("the matrix of the job is not known")
+    file = gh("api", "repos/$repo/contents/.github/workflows/$workflow?ref=$(pr.head_sha)", "-H", "Accept: application/vnd.github.raw")
+    file === nothing && return no("cannot read $workflow on the pull request")
+    callers = caller_test_args(file)
+    same_tests(name) = get(callers, first(split(name, " / ")), nothing) == test_args
     left, proof = Set(cells), Int[]
     for run in runs
         isempty(left) && break
         jobs = executed_jobs(repo, run)
         jobs === nothing && return no("cannot read the jobs of run $run")
         for cell in collect(left)
-            outcomes = [c for (n, c) in jobs if inner_name(n) == cell]
+            outcomes = [c for (n, c) in jobs if inner_name(n) == cell && same_tests(n)]
             isempty(outcomes) && continue
             all(==("success"), outcomes) || return no("`$cell` did not pass on the pull request (run $run)")
             delete!(left, cell)
             push!(proof, run)
         end
     end
-    isempty(left) || return no("`$(first(sort!(collect(left))))` did not run on the head of the pull request")
+    isempty(left) || return no("`$(first(sort!(collect(left))))` did not run on the head of the pull request with the same test_args")
     return (; run=maximum(proof), reason="$(length(cells)) job(s) passed there (run $(join(sort!(unique(proof)), ", ")))")
 end
 
 """
-    last_green(repo, workflow, job, sha, run_id; proven=_ -> false) -> Union{NamedTuple,Nothing}
+    last_green(repo, workflow, job, sha, run_id; proven=_ -> nothing) -> Union{NamedTuple,Nothing}
 
 `(; sha, run)`: the head commit, and the id, of the latest push run of `workflow` on `main` in which a job `job` ran and
 every such job passed (none failed or was cancelled). A run whose jobs were all skipped does
-not count: it reports success without having tested anything, unless `proven(head)` says that
-the release pull request merged as `head` passed them. The run `run_id` (the current
+not count: it reports success without having tested anything, unless `proven(head)` gives the
+run of the release pull request merged as `head` that passed them. `run` is then that one: it
+has the breakage baseline, even if the copy of it on `main` failed. The run `run_id` (the current
 one) and the commit `sha` are left out.
 """
-function last_green(repo, workflow, job, sha, run_id; proven=_ -> false)
+function last_green(repo, workflow, job, sha, run_id; proven=_ -> nothing)
     runs = gh("api", "repos/$repo/actions/workflows/$workflow/runs?branch=main&event=push&status=completed&per_page=30",
               "--jq", ".workflow_runs[] | \"\\(.id)\\t\\(.head_sha)\"")
     runs === nothing && return nothing
@@ -226,28 +256,29 @@ function last_green(repo, workflow, job, sha, run_id; proven=_ -> false)
         concl = [String(c) for (n, c) in (split(l, '\t') for l in split(strip(jobs), '\n') if !isempty(l)) if job_of(n, job)]
         isempty(concl) && continue
         (any(==("failure"), concl) || any(==("cancelled"), concl)) && continue
-        (any(==("success"), concl) || (all(==("skipped"), concl) && proven(head))) &&
-            return (; sha=String(head), run=parse(Int, id))
+        any(==("success"), concl) && return (; sha=String(head), run=parse(Int, id))
+        stand_in = all(==("skipped"), concl) ? proven(head) : nothing
+        stand_in === nothing || return (; sha=String(head), run=stand_in)
     end
     return nothing
 end
 
 """
     decide(repo, sha; scope, workflow, job, event="push", ref="refs/heads/main", run_id=0, dir=".",
-           versions="", runs_on="", group="") -> (; run::Bool, reason::String, base_run::String)
+           versions="", runs_on="", test_args="", group="") -> (; run::Bool, reason::String, base_run::String)
 
 Whether the job must run. See the file header for the rules, in order. `base_run` is the id
 of the run the diff starts from, or of the run of the release pull request that stands for
 this one (empty when there is none): a skipped Breakage run copies its baseline from it.
 """
 function decide(repo, sha; scope, workflow, job, event="push", ref="refs/heads/main", run_id=0, dir=".",
-                versions="", runs_on="", group="")
+                versions="", runs_on="", test_args="", group="")
     answer(run, reason; base_run="") = (; run, reason, base_run)
     (event == "push" && ref == "refs/heads/main") || return answer(true, "not a push to main: everything runs")
     pr = merged_pr(repo, sha)
     pr === nothing && return answer(true, "no merged pull request found for $sha: everything runs")
     is_release(p) = startswith(p.head_ref, "release/")
-    evidence(commit, p) = proven_on_pr(repo, commit, p; scope, workflow, group, cells=matrix_cells(job, versions, runs_on))
+    evidence(commit, p) = proven_on_pr(repo, commit, p; scope, workflow, test_args, group, cells=matrix_cells(job, versions, runs_on))
     if is_release(pr)
         proof = evidence(sha, pr)
         what = "PR #$(pr.number) is a release PR ($(pr.head_ref))"
@@ -259,7 +290,7 @@ function decide(repo, sha; scope, workflow, job, event="push", ref="refs/heads/m
     (who !== nothing && who in allowed_actors()) ||
         return answer(true, "the label was set by $(something(who, "nobody found")), who may not: everything runs")
     # a run on `main` skipped after a release is green on the strength of the release PR
-    proven(head) = (p = merged_pr(repo, head); p !== nothing && is_release(p) && evidence(head, p).run !== nothing)
+    proven(head) = (p = merged_pr(repo, head); p !== nothing && is_release(p) ? evidence(head, p).run : nothing)
     green = last_green(repo, workflow, job, sha, run_id; proven)
     green === nothing && return answer(true, "no earlier green run of `$job` on main: everything runs")
     base, base_run = green.sha, string(green.run)
@@ -285,7 +316,7 @@ function main(args)
     end
     d = decide(repo, sha; scope, workflow=basename(workflow), job, event=opt("event", "push"),
                ref=opt("ref", "refs/heads/main"), run_id=parse(Int, opt("run-id", "0")), dir=opt("dir", "."),
-               versions=opt("versions", ""), runs_on=opt("runs-on", ""), group=opt("group", ""))
+               versions=opt("versions", ""), runs_on=opt("runs-on", ""), test_args=opt("test-args", ""), group=opt("group", ""))
     println("run=$(d.run)"); println("base_run=$(d.base_run)"); println("reason=$(d.reason)")
     out = get(ENV, "GITHUB_OUTPUT", "")
     isempty(out) || open(out, "a") do io

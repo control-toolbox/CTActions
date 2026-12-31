@@ -175,24 +175,53 @@ end
     end
 end
 
+@testset "caller_test_args" begin
+    f(v) = caller_test_args("jobs:\n  a:\n    with:\n      test_args: $v\n")["a"]
+    @test f("'GPU'") == f("\"GPU\"") == f("GPU") == f("'GPU' # note") == "GPU"
+    @test f("''") == ""
+    for v in ("\${{ x }}", "'\${{ x }}'", "", "|", ">-", "*anchor", "'it''s'")
+        @test f(v) === nothing
+    end
+    @test isempty(caller_test_args("on:\n  push:\n"))
+end
+
 @testset "release pull request" begin
     versions, ubuntu, kkt = "[\"1.10\",\"1.13\"]", "[\"ubuntu-latest\"]", "[[\"kkt\"]]"
     cpu = "test-cpu / test (1.10, ubuntu-latest)\tsuccess\ntest-cpu / test (1.13, ubuntu-latest)\tsuccess\ntest-gpu-kkt\tskipped\n"
     gpu = "test-gpu-kkt / test (1.10, kkt)\tsuccess\ntest-gpu-kkt / test (1.13, kkt)\tsuccess\ntest-cpu\tskipped\n"
     suite = "packages / plan\tsuccess\npackages / break (A, o, test, latest)\tsuccess\npackages / report\tsuccess\napplications\tskipped\n"
+    callers = """
+        on:
+          push:
+        jobs:
+          test-cpu:
+            uses: ci.yml
+            with:
+              runs_on: '["ubuntu-latest"]'
+          test-gpu-kkt:   # GPU
+            uses: ci.yml
+            with:
+              test_args: 'GPU'
+          test-extended:
+            with:
+              test_args: extended suite  # a comment
+          test-scope:
+            with:
+              test_args: \${{ needs.scope.outputs.test_args }}
+        """
     # runs 21 (CPU) and 22 (GPU) of the tests, 31 of the suite, on the head of the PR
-    function release(; head="release/v1.0.0", tree="t1", labels="run ci github-runner\n", runs="21\n22\n", cpu=cpu, gpu=gpu,
+    function release(; head="release/v1.0.0", tree="t1", file=callers, runs="21\n22\n", cpu=cpu, gpu=gpu,
                      suite=suite, artifact="breakage-packages\n", pr_labels=String[], extra=[])
         return Pair{String,Any}[extra...,
             "commits/$SHA/pulls" => pr_line(pr_labels; head),
             "git/commits/$SHA" => "t1\n", "git/commits/$HEAD" => tree,
-            "issues/7/events" => labels,
+            "contents/.github/workflows/CI.yml?ref=$HEAD" => file,
             "CI.yml/runs?head_sha=$HEAD" => runs, "Breakage.yml/runs?head_sha=$HEAD" => "31\n",
             "runs/21/jobs" => cpu, "runs/22/jobs" => gpu, "runs/31/jobs" => suite,
             "runs/31/artifacts" => artifact]
     end
-    tests(tbl; runs_on=ubuntu, versions=versions, scope="tests") = with_gh(tbl) do
-        decide("o/r", SHA; scope, workflow="CI.yml", job="test", versions, runs_on)
+    tests(tbl; runs_on=ubuntu, versions=versions, scope="tests", test_args="") = with_gh(tbl) do
+        decide("o/r", SHA; scope, workflow="CI.yml", job="test", versions, runs_on, test_args)
     end
     breakage(tbl; group="packages") = with_gh(tbl) do
         decide("o/r", SHA; scope="breakage", workflow="Breakage.yml", job="break", group)
@@ -201,7 +230,7 @@ end
     @testset "skipped when the same tree passed" begin
         r = tests(release())
         @test !r.run && r.base_run == "21" && occursin("run 21", r.reason)
-        r = tests(release(); runs_on=kkt)            # another caller there, `test-gpu-main` here
+        r = tests(release(); runs_on=kkt, test_args="GPU")            # another caller there, `test-gpu-main` here
         @test !r.run && r.base_run == "22"
         r = breakage(release())
         @test !r.run && r.base_run == "31"           # the baseline is carried from it
@@ -212,8 +241,11 @@ end
         @test tests(release(tree="t2")).run
         @test occursin("tree", tests(release(tree="t2")).reason)
         @test tests(release(tree=nothing)).run
-        @test tests(release(labels=nothing)).run
-        @test tests(release(labels="run ci github-runner\ntest JuMP backend\n")).run
+        @test tests(release(file=nothing)).run
+        @test tests(release(file="jobs:\n")).run                         # unknown caller
+        @test tests(release(); test_args="extended").run                # other tests than the PR's
+        @test tests(release(); runs_on=kkt).run
+        @test tests(release(cpu=replace(cpu, "test-cpu" => "test-scope"))).run   # an expression
         @test tests(release(runs=nothing)).run
         @test tests(release(runs="")).run
         @test tests(release(cpu=nothing)).run
@@ -235,6 +267,12 @@ end
     @testset "the latest outcome counts" begin
         failed = replace(cpu, "success" => "failure")
         @test tests(release(gpu=failed)).run                            # 22 is after 21
+        # another caller with the same cells and other tests neither proves nor hides
+        other = replace(cpu, "test-cpu" => "test-extended")
+        @test tests(release(cpu=failed, gpu=other)).run
+        @test tests(release(cpu=other, gpu="")).run
+        @test !tests(release(gpu=other)).run
+        @test !tests(release(gpu=other); test_args="extended suite").run
         @test !tests(release(cpu=failed, gpu=cpu)).run
     end
 
@@ -251,7 +289,7 @@ end
             decide("o/r", head; scope="tests", workflow="CI.yml", job="test", dir, versions, runs_on=ubuntu)
         end
         r = after()
-        @test !r.run && r.base_run == "41"
+        @test !r.run && r.base_run == "21"         # the run of the PR, which has the artifacts
         @test after(tree="t2").run                                      # skipped, and nothing proves it
     end
 end

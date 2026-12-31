@@ -62,7 +62,7 @@ changes:
 | `scope` | required | What the guarded job tests (rule 2) |
 | `job` | required | Id of the guarded job, as it appears in the names of the jobs of the run (rule 2) |
 | `ctactions_ref` | `main` | Ref of CTActions whose scripts rule 2 runs |
-| `versions`, `runs_on` | `''` | The matrix of `ci.yml`, to compare with what a release pull request ran (rule 2) |
+| `versions`, `runs_on`, `test_args` | `''` | The matrix and the tests of `ci.yml`, to compare with what a release pull request ran (rule 2) |
 | `group` | `''` | The group of `breakage-suite.yml`, for the same purpose |
 | `actors` | `''` | Logins allowed to set the label; empty means the default list of the script |
 

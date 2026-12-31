@@ -45,6 +45,11 @@ on:
         required: false
         type: string
         default: ''
+      test_args:
+        description: "The input `test_args` of ci.yml"
+        required: false
+        type: string
+        default: ''
       group:
         description: "The input `group` of breakage-suite.yml"
         required: false
@@ -108,4 +113,5 @@ jobs:
           actors: ${{ inputs.actors }}
           versions: ${{ inputs.versions }}
           runs_on: ${{ inputs.runs_on }}
+          test_args: ${{ inputs.test_args }}
           group: ${{ inputs.group }}
