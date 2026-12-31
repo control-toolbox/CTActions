@@ -214,7 +214,7 @@ jobs:
 
       - name: Add ct-registry
         if: inputs.use_ct_registry
-        uses: control-toolbox/CTActions/.github/actions/add-ct-registry@main
+        uses: control-toolbox/CTActions/.github/actions/add-ct-registry@general-from-server
         with:
           key: ${{ secrets.SSH_KEY }}
 
