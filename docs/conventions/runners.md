@@ -26,8 +26,10 @@ cached package images are concerned: the code compiled during the job still targ
 processor of the runner. Not set on macOS (aarch64), nor on the self-hosted runners, whose
 depot stays on the machine.
 
-A workflow that uses `actions/cache` directly also puts the target in the key of the cache:
-a cache found with its exact key is never saved again.
+The target is always part of the key of the cache. A cache made for another target must not be
+restored: Julia accepts its images in the main process and rejects them in the one that
+compiles for the target, and the job fails (`Precompiled image ... not available with flags`).
+With `actions/cache`, moreover, a cache found with its exact key is never saved again.
 
 The self-hosted runners are visible to every repository through the organization's
 `Default` runner group (`gh api orgs/control-toolbox/actions/runners`).

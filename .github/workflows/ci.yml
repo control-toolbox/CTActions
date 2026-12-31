@@ -149,8 +149,7 @@ jobs:
 
       # Images compiled for the processor of one runner are rejected on another model
       # (docs/conventions/runners.md#compiled-code-and-processors). Not on macOS (aarch64),
-      # nor on a self-hosted runner, whose depot stays on its own machine. Not in the key of
-      # the cache: julia-actions/cache saves a new one at every run.
+      # nor on a self-hosted runner, whose depot stays on its own machine.
       - name: Compile for every x86-64 runner (GitHub-hosted runners)
         if: inputs.runner_type == 'github' && runner.arch == 'X64'
         shell: bash
@@ -169,6 +168,12 @@ jobs:
       - name: Cache Julia packages (GitHub-hosted runners)
         if: inputs.runner_type == 'github'
         uses: julia-actions/cache@v2
+        with:
+          # The default name, then the target set above. A cache made for another target must
+          # not be restored: Julia accepts its images in the main process and rejects them in
+          # the one that compiles for the target ("Precompiled image ... not available with
+          # flags"), and the job fails.
+          cache-name: julia-cache;workflow=${{ github.workflow }};job=${{ github.job }}${{ env.JULIA_CPU_TARGET && format(';cpu={0}', env.JULIA_CPU_TARGET) || '' }}
 
       # julia-actions/setup-julia does not set JULIA_DEPOT_PATH, so different
       # self-hosted runners can have different real depot locations (e.g. a
