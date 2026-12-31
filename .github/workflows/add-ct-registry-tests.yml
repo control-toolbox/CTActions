@@ -1,0 +1,40 @@
+name: Add ct-registry tests
+
+# Self-test of the action add-ct-registry: on a stable release, General alone remains
+# (.github/actions/add-ct-registry/general_alone.jl).
+
+on:
+  pull_request:
+    paths:
+      - '.github/actions/add-ct-registry/**'
+      - '.github/workflows/add-ct-registry-tests.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.github/actions/add-ct-registry/**'
+      - '.github/workflows/add-ct-registry-tests.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: add-ct-registry-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        version: ['1.10', '1']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: ${{ matrix.version }}
+      - name: Tests
+        run: julia --startup-file=no .github/actions/add-ct-registry/test/runtests.jl
