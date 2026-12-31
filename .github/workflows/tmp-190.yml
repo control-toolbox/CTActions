@@ -12,7 +12,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
     with:
       versions: '["1.10", "1.13"]'
-      runs_on: '["ubuntu-latest"]'
+      runs_on: '["ubuntu-latest", "windows-latest", "macos-latest"]'
       runner_type: github
       use_ct_registry: true
       fail_fast: false
