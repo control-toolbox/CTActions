@@ -10,12 +10,8 @@
 # On Windows, Git's own OpenSSH must come first in the PATH (ci.yml).
 set -euo pipefail
 
-# General first: if the package server fails, Pkg clones it over HTTPS, without the key.
-# `eager`: the latest state the server knows, not the one it may serve with a delay.
-JULIA_PKG_SERVER_REGISTRY_PREFERENCE=eager julia --startup-file=no -e '
-  using Pkg
-  Pkg.Registry.add("General")
-  any(r -> r.name == "General", Pkg.Registry.reachable_registries()) || error("General is missing")'
+# General first, before git uses SSH: it needs no key.
+julia --startup-file=no "$(dirname "${BASH_SOURCE[0]}")/add_general.jl"
 depot=$(julia --startup-file=no -e 'print(DEPOT_PATH[1])')
 
 eval "$(ssh-agent -s)" > /dev/null
