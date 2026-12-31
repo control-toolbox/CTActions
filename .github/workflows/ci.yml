@@ -362,3 +362,42 @@ jobs:
           include-hidden-files: ${{ inputs.upload_artifact_include_hidden_files }}
           # 0 keeps the repository default retention
           retention-days: ${{ fromJSON(inputs.upload_artifact_retention_days || '0') }}
+
+  # Keeps one cache for each cell of `test` on the ref of the run, the newest: the caches of a
+  # repository are limited to 10 GB, and a set of them is saved at every run (CTActions#196).
+  # julia-actions/cache deletes none on the default branch, and keeps one set too many
+  # elsewhere (it deletes before it saves). After the tests, and cell by cell: a cell that
+  # failed, and saved nothing, keeps its previous cache.
+  # No `permissions`: asking for more than the caller grants would stop its whole workflow.
+  # Without `actions: write`, a warning says that nothing is deleted.
+  prune-caches:
+    needs: test
+    if: ${{ !cancelled() && inputs.runner_type == 'github' && needs.test.result != 'skipped' && github.event.pull_request.head.repo.fork != true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - name: Delete the previous caches of the tests
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref }}
+          PREFIX: julia-cache;workflow=${{ github.workflow }};job=test;
+        run: |
+          # one line per cache; those of a cell differ only by the end of the key, `run_id=...`
+          gh api --paginate -X GET "repos/$REPO/actions/caches" -f per_page=100 -f ref="$REF" -f key="$PREFIX" \
+            --jq '.actions_caches[] | {id, key, created_at, size_in_bytes}' > caches.json
+          jq -rs --arg prefix "$PREFIX" '
+            map(select(.key | startswith($prefix) and test("run_id=[0-9]+;run_attempt=[0-9]+$")))
+            | group_by(.key | sub("run_id=[0-9]+;run_attempt=[0-9]+$"; ""))
+            | map(sort_by(.created_at) | .[:-1]) | add // []
+            | .[] | [.id, (.size_in_bytes / 1e6 | floor), .key] | @tsv' caches.json > old.tsv
+          echo "$(jq -s length caches.json) caches of the tests on $REF, $(wc -l < old.tsv) to delete"
+          while IFS=$'\t' read -r id size key; do
+            if gh api -X DELETE "repos/$REPO/actions/caches/$id" > /dev/null; then
+              echo "Deleted: $key ($size MB)"
+            else
+              echo "::warning::Cache not deleted (the caller must grant \`actions: write\`): $key"
+            fi
+          done < old.tsv
