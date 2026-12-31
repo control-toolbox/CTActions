@@ -75,7 +75,7 @@ of state is evidence about the release.
 base commit, or cells without a result, fail a release pull request instead of passing
 blind. Hence the run on every push to `main`, the baseline of the next release, and, when
 `ci on main: changes only` skips it, the job `carry-baseline` that copies the last real
-artifact forward ([ci on main](../workflows/ci-on-main.md#the-breakage-baseline)).
+artifact forward, or the release pull request's after a release ([ci on main](../workflows/ci-on-main.md#the-breakage-baseline)).
 
 ### 5. ct-registry kept on a stable release
 

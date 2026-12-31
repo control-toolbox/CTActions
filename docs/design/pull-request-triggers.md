@@ -146,6 +146,10 @@ before the merge, makes `main` run only the jobs the merged files can affect
 job. Files are compared with **the last run where the job ran and passed**, not with the
 previous commit; anything the script does not know counts as a change.
 
+Since CTActions#197, a release pull request has a rule of its own: its tests and breakage
+suite are not run again on `main` when they passed on its head and the merge has the same tree
+([details](../workflows/ci-on-main.md#release-pull-requests)).
+
 **Why the base is the last green run.** Comparing with the previous commit would let a
 documentation-only merge skip the tests after a failing one, and a skipped job (which
 reports success) would move the base past untested changes.

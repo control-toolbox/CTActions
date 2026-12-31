@@ -148,7 +148,9 @@ cancelled on `main` or a tag.
 
 **Exception, bounded.** The label `ci on main: changes only` lets a merge run only the jobs
 its files can affect; it never skips a job whose inputs changed, and any doubt runs the job
-([ci on main](workflows/ci-on-main.md)).
+([ci on main](workflows/ci-on-main.md)). After a release pull request, the tests and the
+breakage suite are not run again when they passed on its head and the merge has the same
+tree: the proof is a run that took place, not a judgement.
 
 ## 7. In doubt, the safe side
 

@@ -14,7 +14,7 @@ In this order, the first that applies wins:
 | # | Situation | `run` |
 | --- | --- | --- |
 | 1 | a **pull request that is not open**: a label added or removed while it is closed (or merged) | **false** |
-| 2 | a push to `main`: the label `ci on main: changes only` decides, see [ci-on-main.md](ci-on-main.md) | `true` or `false` |
+| 2 | a push to `main`: what a release pull request passed on the same tree, or the label `ci on main: changes only`, decides, see [ci-on-main.md](ci-on-main.md) | `true` or `false` |
 | 3 | anything else: an open pull request, a tag, a manual run, the cron | `true` |
 
 Rule 1 exists because **a label event runs the workflows of a pull request whether it is open
@@ -62,12 +62,14 @@ changes:
 | `scope` | required | What the guarded job tests (rule 2) |
 | `job` | required | Id of the guarded job, as it appears in the names of the jobs of the run (rule 2) |
 | `ctactions_ref` | `main` | Ref of CTActions whose scripts rule 2 runs |
+| `versions`, `runs_on`, `test_args` | `''` | The matrix and the tests of `ci.yml`, to compare with what a release pull request ran (rule 2) |
+| `group` | `''` | The group of `breakage-suite.yml`, for the same purpose |
 | `actors` | `''` | Logins allowed to set the label; empty means the default list of the script |
 
 | Output | |
 | --- | --- |
 | `run` | `'true'` or `'false'` |
-| `base_run` | Id of the run the diff started from (rule 2), empty otherwise |
+| `base_run` | Id of the run the diff started from, or of the run of the release pull request that stands for this one (rule 2); empty otherwise |
 | `reason` | Why, one line (also in the job summary) |
 
 ## Testing a change

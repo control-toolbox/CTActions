@@ -105,7 +105,8 @@ jobs:
 
   # Whether the jobs below run (docs/workflows/guard.md): no on a pull request that is not
   # open; on a push to main, yes unless the merged pull request carries the label
-  # `ci on main: changes only` (docs/workflows/ci-on-main.md); yes otherwise.
+  # `ci on main: changes only`, or is a release whose head passed these very jobs on the same
+  # tree (docs/workflows/ci-on-main.md); yes otherwise.
   changes:
     permissions:
       contents: read
@@ -115,6 +116,9 @@ jobs:
     with:
       scope: tests
       job: test
+      versions: ${{ inputs.versions }}
+      runs_on: ${{ inputs.runs_on }}
+      test_args: ${{ inputs.test_args }}
       ctactions_ref: ${{ inputs.ctactions_ref }}
       actors: ${{ vars.CT_CI_CHANGES_ONLY_ACTORS }}
 

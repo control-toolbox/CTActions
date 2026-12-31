@@ -73,8 +73,8 @@ of the next release), the documentation deployed as `dev`.
 **`ci on main: changes only`** asks for less: set on the pull request **before** the merge,
 by a login of `CT_CI_CHANGES_ONLY_ACTORS`, it makes `main` run only the jobs the merged
 files can affect (a pin moved in `AGENTS.md`, a formatter pull request). It never skips a
-job whose inputs changed, it is ignored on a release pull request, and any doubt runs the
-job ([details](../workflows/ci-on-main.md)).
+job whose inputs changed, it is ignored on a release pull request (whose tests are not run
+again when they passed on the same tree), and any doubt runs the job ([details](../workflows/ci-on-main.md)).
 
 ## From a fork
 

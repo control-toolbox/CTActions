@@ -2,7 +2,9 @@ name: Changes only
 description: >
   On a push to main, whether a job must run. Without the label `ci on main: changes only`
   on the merged pull request the answer is always yes; with it, the job runs only if a file
-  changed since its last green run on main can affect it. See docs/workflows/ci-on-main.md.
+  changed since its last green run on main can affect it. After a release pull request,
+  whatever the label, the tests and the breakage suite do not run when they passed on the
+  head of the pull request and the merge has the same tree. See docs/workflows/ci-on-main.md.
   The caller checks out the repository with its whole history (fetch-depth: 0) and Julia
   does not need to be set up before.
 
@@ -18,12 +20,29 @@ inputs:
     required: false
     default: ''
 
+  versions:
+    description: "The input `versions` of ci.yml (JSON array), for the scope tests"
+    required: false
+    default: ''
+  runs_on:
+    description: "The input `runs_on` of ci.yml (JSON array), for the scope tests"
+    required: false
+    default: ''
+  test_args:
+    description: "The input `test_args` of ci.yml, for the scope tests"
+    required: false
+    default: ''
+  group:
+    description: "The input `group` of breakage-suite.yml, for the scope breakage"
+    required: false
+    default: ''
+
 outputs:
   run:
     description: "'true' or 'false'"
     value: ${{ steps.decide.outputs.run }}
   base_run:
-    description: "Id of the run the diff starts from, empty when there is none"
+    description: "Id of the run the diff starts from, or of the run of the release pull request that stands for this one; empty when there is none"
     value: ${{ steps.decide.outputs.base_run }}
   reason:
     description: "Why"
@@ -44,10 +63,14 @@ runs:
         SCOPE: ${{ inputs.scope }}
         JOB: ${{ inputs.job }}
         ACTORS: ${{ inputs.actors }}
+        VERSIONS: ${{ inputs.versions }}
+        RUNS_ON: ${{ inputs.runs_on }}
+        TEST_ARGS: ${{ inputs.test_args }}
+        GROUP: ${{ inputs.group }}
         WORKFLOW_REF: ${{ github.workflow_ref }}
       run: |
         [ -z "$ACTORS" ] || export CT_CI_CHANGES_ONLY_ACTORS="$ACTORS"
         julia --startup-file=no "$GITHUB_ACTION_PATH/../../../scripts/ci-main/changes.jl" \
           --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" --scope "$SCOPE" --job "$JOB" \
           --workflow "${WORKFLOW_REF%%@*}" --event "$GITHUB_EVENT_NAME" --ref "$GITHUB_REF" \
-          --run-id "$GITHUB_RUN_ID"
+          --run-id "$GITHUB_RUN_ID" --versions "$VERSIONS" --runs-on "$RUNS_ON" --test-args "$TEST_ARGS" --group "$GROUP"

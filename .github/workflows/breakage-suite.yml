@@ -92,8 +92,9 @@ jobs:
 
   # Whether the suite runs (docs/workflows/guard.md): no on a pull request that is not open;
   # on a push to main, yes unless the merged pull request carries the label
-  # `ci on main: changes only` (docs/workflows/ci-on-main.md); yes otherwise. When it does
-  # not run on main, `carry-baseline` below gives this run the baseline of the last real one,
+  # `ci on main: changes only`, or is a release whose head passed this suite on the same tree
+  # (docs/workflows/ci-on-main.md); yes otherwise. When it does not run on main,
+  # `carry-baseline` below gives this run the baseline of the last real one (of the release PR),
   # because a release PR reads the baseline of the run on its base commit.
   changes:
     permissions:
@@ -104,6 +105,7 @@ jobs:
     with:
       scope: breakage
       job: break
+      group: ${{ inputs.group }}
       ctactions_ref: ${{ inputs.ctactions_ref }}
       actors: ${{ vars.CT_CI_CHANGES_ONLY_ACTORS }}
 

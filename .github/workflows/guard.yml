@@ -10,8 +10,8 @@ name: Guard
 #
 #   1. a pull request that is not open (a label added or removed while it is closed):
 #      run=false, nothing is checked out;
-#   2. a push to main: the label `ci on main: changes only`
-#      (.github/actions/changes-only);
+#   2. a push to main: what a release pull request already passed on the same tree, or the
+#      label `ci on main: changes only` (.github/actions/changes-only);
 #   3. anything else (an open pull request, a tag, a manual run, the cron): run=true.
 
 on:
@@ -35,12 +35,32 @@ on:
         required: false
         type: string
         default: ''
+      versions:
+        description: "The input `versions` of ci.yml (JSON array): with runs_on, the cells a release pull request must have passed"
+        required: false
+        type: string
+        default: ''
+      runs_on:
+        description: "The input `runs_on` of ci.yml (JSON array)"
+        required: false
+        type: string
+        default: ''
+      test_args:
+        description: "The input `test_args` of ci.yml"
+        required: false
+        type: string
+        default: ''
+      group:
+        description: "The input `group` of breakage-suite.yml"
+        required: false
+        type: string
+        default: ''
     outputs:
       run:
         description: "'true' or 'false'"
         value: ${{ jobs.guard.outputs.run }}
       base_run:
-        description: "Id of the run the diff starts from, empty when there is none"
+        description: "Id of the run the diff starts from, or of the run of the release pull request that stands for this one; empty when there is none"
         value: ${{ jobs.guard.outputs.base_run }}
       reason:
         description: "Why"
@@ -91,3 +111,7 @@ jobs:
           scope: ${{ inputs.scope }}
           job: ${{ inputs.job }}
           actors: ${{ inputs.actors }}
+          versions: ${{ inputs.versions }}
+          runs_on: ${{ inputs.runs_on }}
+          test_args: ${{ inputs.test_args }}
+          group: ${{ inputs.group }}
