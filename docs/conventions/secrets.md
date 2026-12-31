@@ -48,13 +48,16 @@ in General. The registry is **public**.
 
 - **In the reusable workflows** (`ci.yml`, `coverage.yml`, `documentation.yml`,
   `breakage-suite.yml`), the caller passes `use_ct_registry: true` **and** `SSH_KEY`; the
-  workflow then runs `julia-actions/add-julia-registry`, which clones over SSH. Set
+  workflow then adds both registries and makes git use SSH for GitHub. `coverage.yml` and the
+  self-hosted runners do it with `julia-actions/add-julia-registry`, which clones General and
+  `ct-registry` over SSH; elsewhere the composite action `.github/actions/add-ct-registry`
+  takes General from the package server, in a few seconds instead of 40 to 110. Set
   `use_ct_registry: false` for a package that needs General only.
 - **In `compat-prune.yml`**, the registry is added over HTTPS
   (`Pkg.Registry.add(url="https://github.com/control-toolbox/ct-registry.git")`), with no
   key.
 
-On Windows, `add-julia-registry` needs Git's own OpenSSH client and Pkg needs the CLI git
+On Windows, `add-ct-registry` needs Git's own OpenSSH client and Pkg needs the CLI git
 (`git_cli: true` on `julia-buildpkg`): `ci.yml` does both (see the comments in the
 workflow). `coverage.yml`, `documentation.yml` and `breakage-suite.yml` run on Ubuntu only.
 

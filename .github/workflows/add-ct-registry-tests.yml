@@ -1,7 +1,8 @@
 name: Add ct-registry tests
 
 # Self-test of the action add-ct-registry: on a stable release, General alone remains
-# (.github/actions/add-ct-registry/general_alone.jl).
+# (.github/actions/add-ct-registry/general_alone.jl); otherwise, General and ct-registry are
+# there, and Pkg installs a package of each.
 
 on:
   pull_request:
@@ -38,3 +39,31 @@ jobs:
           version: ${{ matrix.version }}
       - name: Tests
         run: julia --startup-file=no .github/actions/add-ct-registry/test/runtests.jl
+
+  action:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        version: ['1.10', '1']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: ${{ matrix.version }}
+      - name: Prefer Git's OpenSSH client (Windows), as in ci.yml
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: echo "C:\Program Files\Git\usr\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      # Without the secret (a pull request from a fork), this tests the public HTTPS URL.
+      - uses: ./.github/actions/add-ct-registry
+        with:
+          key: ${{ secrets.SSH_KEY }}
+      - name: Both registries, and a package of each
+        shell: bash
+        env:
+          JULIA_PKG_USE_CLI_GIT: ${{ runner.os == 'Windows' }}   # as in ci.yml (git_cli)
+          JULIA_PKG_PRECOMPILE_AUTO: '0'
+        run: julia --startup-file=no .github/actions/add-ct-registry/test/registries.jl
