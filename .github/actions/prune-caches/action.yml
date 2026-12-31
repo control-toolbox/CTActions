@@ -1,0 +1,28 @@
+name: Prune caches
+description: >
+  Deletes the previous caches of a workflow on the ref of the run: the caches of a repository
+  are limited to 10 GB, beyond which GitHub deletes the least recently used ones (CTActions#196).
+  Among the caches whose key starts with `prefix` and ends with a match of `suffix`, those that
+  differ only by this end are versions of the same cache: the newest is kept. To run once the
+  new caches are saved. Needs `actions: write`; without it, a warning says what is kept.
+  Give `continue-on-error: true` to the calling step: a clean-up must not fail its job.
+
+inputs:
+  prefix:
+    description: "Start of the keys, literally"
+    required: true
+  suffix:
+    description: "End of the keys that changes from one version to the next (regular expression)"
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        REF: ${{ github.ref }}
+        PREFIX: ${{ inputs.prefix }}
+        SUFFIX: ${{ inputs.suffix }}
+      run: bash "${{ github.action_path }}/prune.sh"

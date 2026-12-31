@@ -72,6 +72,13 @@ in the key would not be enough). Images for `haswell` were accepted on all the r
 the same compilation time and size as before; an image with several targets, as in the
 official binaries of Julia, took 60 % more time and 23 % more space.
 
+The caches of the artifacts and of the compiled code are saved at the end of the job, and the
+previous ones of the same branch and Julia version are then deleted (action
+`.github/actions/prune-caches`): their keys hold the hash of the `Project.toml` files, so
+every change of these files saves a new set, and the caches of a repository are limited to
+10 GB (CTActions#196). A build on a tag restores the caches of `main` and saves none: only
+another run on the same tag could restore them.
+
 ## Tags and `stable`
 
 DocumenterVitepress decides from the tags of the local clone whether a release is the latest
