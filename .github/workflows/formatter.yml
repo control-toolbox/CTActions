@@ -6,6 +6,11 @@ on:
 jobs:
   format:
     runs-on: ubuntu-latest
+    env:
+      # Valid on every x86-64 runner: images compiled for the processor of one runner are
+      # rejected on another model (docs/conventions/runners.md#compiled-code-and-processors).
+      # Part of the key of the cache `compiled`, which is not saved again once found.
+      JULIA_CPU_TARGET: haswell
     steps:
       - uses: actions/checkout@v7
       - name: Setup Julia
@@ -26,9 +31,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.julia/compiled
-          key: ${{ runner.os }}-formatter-julia-${{ steps.julia.outputs.julia-version }}-compiled-${{ hashFiles('**/formatter.lock') }}
+          key: ${{ runner.os }}-formatter-julia-${{ steps.julia.outputs.julia-version }}-compiled-${{ env.JULIA_CPU_TARGET }}-${{ hashFiles('**/formatter.lock') }}
           restore-keys: |
-            ${{ runner.os }}-formatter-julia-${{ steps.julia.outputs.julia-version }}-compiled-
+            ${{ runner.os }}-formatter-julia-${{ steps.julia.outputs.julia-version }}-compiled-${{ env.JULIA_CPU_TARGET }}-
 
       # 🎨 Installer JuliaFormatter dans un environnement vide et formater
       - name: Install JuliaFormatter and format

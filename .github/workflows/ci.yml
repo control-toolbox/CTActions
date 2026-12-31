@@ -147,6 +147,17 @@ jobs:
           # Windows, aarch64 on macOS). An x64 Julia on the Apple Silicon macOS runners ran
           # under Rosetta, where binary dependencies such as KNITRO_jll are unavailable.
 
+      # Images compiled for the processor of one runner are rejected on another model
+      # (docs/conventions/runners.md#compiled-code-and-processors). Not on macOS (aarch64),
+      # nor on a self-hosted runner, whose depot stays on its own machine. Not in the key of
+      # the cache: julia-actions/cache saves a new one at every run.
+      - name: Compile for every x86-64 runner (GitHub-hosted runners)
+        if: inputs.runner_type == 'github' && runner.arch == 'X64'
+        shell: bash
+        run: |
+          echo "JULIA_CPU_TARGET=haswell" >> "$GITHUB_ENV"
+          julia --startup-file=no -e 'println("Processor: ", Sys.cpu_info()[1].model)'
+
       # ---------------------------
       # Julia caching (conditional based on runner type)
       # ---------------------------

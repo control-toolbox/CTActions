@@ -15,6 +15,20 @@ The two kinds differ in what they keep between jobs:
 | Stale precompiled code | impossible | possible: the tests are retried once after purging `compiled/` |
 | `/tmp` | private | may be wiped by the node (`occidata`: every hour at `HH:01`), so `TMPDIR` is moved under `$RUNNER_TEMP` |
 
+### Compiled code and processors
+
+By default Julia compiles package images for the processor it runs on, and rejects them on a
+processor that lacks one of its features. The GitHub-hosted Linux and Windows runners have
+several processors, so a restored cache could be rejected almost entirely (382 packages of 422
+compiled again in 12 minutes, on Windows). The workflows that keep compiled code in a cache
+therefore set `JULIA_CPU_TARGET=haswell` (AVX2) on the x86-64 GitHub-hosted runners. Only the
+cached package images are concerned: the code compiled during the job still targets the
+processor of the runner. Not set on macOS (aarch64), nor on the self-hosted runners, whose
+depot stays on the machine.
+
+A workflow that uses `actions/cache` directly also puts the target in the key of the cache:
+a cache found with its exact key is never saved again.
+
 The self-hosted runners are visible to every repository through the organization's
 `Default` runner group (`gh api orgs/control-toolbox/actions/runners`).
 
