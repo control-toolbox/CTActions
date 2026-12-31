@@ -1,0 +1,20 @@
+name: TEMPORARY test of 190
+on:
+  pull_request:
+    branches: [tmp-190-base]
+jobs:
+  call:
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: write
+      statuses: write
+    uses: ./.github/workflows/ci.yml
+    with:
+      versions: '["1.10", "1.13"]'
+      runs_on: '["ubuntu-latest", "windows-latest", "macos-latest"]'
+      runner_type: github
+      use_ct_registry: true
+      fail_fast: false
+    secrets:
+      SSH_KEY: ${{ secrets.SSH_KEY }}
