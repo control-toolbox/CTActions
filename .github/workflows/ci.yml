@@ -160,11 +160,9 @@ jobs:
       # ---------------------------
       # Julia caching (conditional based on runner type)
       # ---------------------------
-      # Must precede "Add ct-registry": julia-actions/cache also restores a
-      # cached ~/.julia/registries, but skips that restore with "Julia depot
-      # registries already exist" if a registry-adding step already ran first —
-      # forcing every run to re-clone the (large) General + ct-registry
-      # registries via git instead of reusing the cache.
+      # The registries are not cached: they made half of each cache or more (about 620 MB
+      # compressed, the git history of General) and pushed the caches of a repository out of
+      # its 10 GB (CTActions#196). "Add ct-registry" gets them afresh in every job.
       - name: Cache Julia packages (GitHub-hosted runners)
         if: inputs.runner_type == 'github'
         uses: julia-actions/cache@v2
@@ -174,6 +172,7 @@ jobs:
           # the one that compiles for the target ("Precompiled image ... not available with
           # flags"), and the job fails.
           cache-name: julia-cache;workflow=${{ github.workflow }};job=${{ github.job }}${{ env.JULIA_CPU_TARGET && format(';cpu={0}', env.JULIA_CPU_TARGET) || '' }}
+          cache-registries: 'false'
 
       # julia-actions/setup-julia does not set JULIA_DEPOT_PATH, so different
       # self-hosted runners can have different real depot locations (e.g. a

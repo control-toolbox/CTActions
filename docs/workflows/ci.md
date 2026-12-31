@@ -73,7 +73,10 @@ forward-slash glob.
 
 - **GitHub-hosted:** `julia-actions/cache`, then `julia-buildpkg` and `julia-runtest`. On
   x86-64, the packages are compiled for a common target, so that the cache is valid on every
-  runner ([Runners](../conventions/runners.md#compiled-code-and-processors)).
+  runner ([Runners](../conventions/runners.md#compiled-code-and-processors)). The
+  registries are not in the cache: they were half of it or more (about 620 MB per job), and
+  the caches of a repository are limited to 10 GB, beyond which GitHub deletes the least
+  recently used ones (CTActions#196).
 - **Self-hosted:** no cache (the depot persists, see [Runners](../conventions/runners.md)),
   `TMPDIR` moved off the node's `/tmp`, the tests run through `$OCCIDATA_GPU_RUN` (a GPU
   node on `occidata`, nothing elsewhere), and **retried once after purging `compiled/`**,
